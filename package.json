@@ -1,0 +1,12 @@
+{
+  "name": "devcollab",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node server/server.js",
+    "share": "node server/share.js",
+    "test": "node --test"
+  }
+}

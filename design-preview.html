@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DevCollab: three design directions</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,800&family=Atkinson+Hyperlegible:wght@400;700&family=Martian+Mono:wght@400&family=Hedvig+Letters+Serif:opsz@12..24&family=Hanken+Grotesk:wght@400;600&family=Spline+Sans+Mono:wght@400&family=Sofia+Sans+Extra+Condensed:wght@800&family=Sofia+Sans:wght@400;700&family=Red+Hat+Mono:wght@400&display=swap">
+<style>
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: oklch(0.28 0.05 170); }
+  h1, h2, h3, p, dl, dd, ul { margin: 0; padding: 0; }
+  ul { list-style: none; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+  main { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); min-height: 100vh; }
+  .dir {
+    display: grid; grid-row: span 6; grid-template-rows: subgrid; row-gap: 2.25rem;
+    padding: clamp(1.25rem, 2.2vw, 2.5rem);
+    background-color: var(--bg); color: var(--ink);
+    font-family: var(--body); font-size: 1.0625rem; line-height: 1.55;
+  }
+  main { grid-template-rows: auto auto auto auto auto 1fr; }
+
+  .head { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; justify-content: space-between; min-height: 2.5rem; }
+  .head h2 { font: 700 1.125rem/1.3 var(--body); }
+  .pick { font: 700 .9375rem/1 var(--body); padding: .6rem .8rem; background: var(--accent); color: var(--on-accent); }
+
+  .thesis { font-family: var(--display); text-wrap: balance; }
+  .sample { max-width: 38ch; }
+  .label { font: 400 .8125rem/1.5 var(--utility); }
+
+  .fonts { display: grid; gap: .9rem; }
+  .fonts dt { font: 400 .8125rem/1.5 var(--utility); }
+  .fonts dd { font-size: 1.375rem; line-height: 1.25; }
+  .fonts .d { font-family: var(--display); }
+  .fonts .u { font-family: var(--utility); font-size: 1.125rem; }
+
+  .swatches { display: grid; gap: 0; align-content: start; }
+  .swatches li { display: grid; grid-template-columns: 4.5rem 1fr; gap: 1rem; align-items: center; }
+  .swatches i { display: block; height: 3.25rem; background: var(--c); outline: 1px solid var(--edge); outline-offset: -1px; }
+  .swatches b { display: block; font: 700 1rem/1.3 var(--body); }
+  .swatches span { font: 400 .8125rem/1.4 var(--utility); }
+
+  .why { max-width: 42ch; }
+  .why h3 { font: 700 1rem/1.5 var(--body); }
+
+  /* 1. Cutting mat */
+  .mat {
+    --bg: oklch(0.37 0.065 168); --ink: oklch(0.95 0.015 160); --accent: oklch(0.86 0.16 92); --on-accent: oklch(0.28 0.05 170);
+    --edge: oklch(0.55 0.06 165);
+    --display: "Archivo", "Arial Black", sans-serif; --body: "Atkinson Hyperlegible", Verdana, sans-serif; --utility: "Martian Mono", Consolas, monospace;
+    background-image:
+      linear-gradient(oklch(0.42 0.065 167) 1px, transparent 1px),
+      linear-gradient(90deg, oklch(0.42 0.065 167) 1px, transparent 1px);
+    background-size: 40px 40px;
+  }
+  .mat .thesis, .mat .fonts .d { font-weight: 800; font-stretch: 125%; }
+  .mat .thesis { font-size: clamp(1.9rem, 2.75vw, 3.1rem); line-height: 1.06; letter-spacing: -.02em; }
+  .mat .label, .mat .fonts dt, .mat .swatches span { font-size: .75rem; }
+
+  /* 2. Wet window */
+  .window {
+    --bg: oklch(0.88 0.022 235); --ink: oklch(0.27 0.035 245); --accent: oklch(0.54 0.2 27); --on-accent: oklch(0.97 0.008 235);
+    --edge: oklch(0.72 0.03 238);
+    --display: "Hedvig Letters Serif", Georgia, serif; --body: "Hanken Grotesk", "Segoe UI", sans-serif; --utility: "Spline Sans Mono", Consolas, monospace;
+  }
+  .window .thesis { font-size: clamp(2.3rem, 3.5vw, 4rem); line-height: 1.08; letter-spacing: -.015em; }
+
+  /* 3. Lamp on */
+  .lamp {
+    --bg: oklch(0.87 0.16 93); --ink: oklch(0.26 0.04 165); --accent: oklch(0.87 0.16 93); --on-accent: oklch(0.26 0.04 165);
+    --edge: oklch(0.42 0.06 168);
+    --display: "Sofia Sans Extra Condensed", Impact, sans-serif; --body: "Sofia Sans", "Trebuchet MS", sans-serif; --utility: "Red Hat Mono", Consolas, monospace;
+  }
+  .lamp .thesis, .lamp .fonts .d { font-weight: 800; }
+  .lamp .thesis { font-size: clamp(3.2rem, 5.3vw, 6.25rem); line-height: .88; letter-spacing: -.01em; }
+  .lamp .fonts .d { font-size: 1.875rem; line-height: 1; }
+
+  @media (max-width: 900px) {
+    main { display: block; }
+    .dir { grid-template-rows: none; grid-row: auto; padding-block: 2.5rem 3.5rem; }
+    .mat .thesis { font-size: clamp(1.9rem, 8.4vw, 3.4rem); }
+    .window .thesis { font-size: clamp(2.4rem, 10.5vw, 4.25rem); }
+    .lamp .thesis { font-size: clamp(3.5rem, 17vw, 7rem); }
+  }
+</style>
+</head>
+<body>
+<h1 class="sr">DevCollab: three design directions</h1>
+<main>
+
+  <section class="dir mat" aria-labelledby="t1">
+    <div class="head"><h2 id="t1">1. Cutting mat</h2><span class="pick">Recommended</span></div>
+    <p class="thesis">The ticket already knows about the pull request.</p>
+    <div class="sample">
+      <p>Open a task and the branch, the commits and the review are already on it. Nobody has to ask if it is ready.</p>
+      <p class="label" style="margin-top:.75rem">DC-142 / fix/invite-expiry / merged 17:50</p>
+    </div>
+    <dl class="fonts">
+      <div><dt>Display</dt><dd class="d">Archivo Expanded</dd></div>
+      <div><dt>Body</dt><dd>Atkinson Hyperlegible</dd></div>
+      <div><dt>Utility</dt><dd class="u">Martian Mono</dd></div>
+    </dl>
+    <ul class="swatches">
+      <li><i style="--c:oklch(0.37 0.065 168)"></i><div><b>Mat green, background</b><span>oklch(0.37 0.065 168)</span></div></li>
+      <li><i style="--c:oklch(0.28 0.05 170)"></i><div><b>Under the table, deep</b><span>oklch(0.28 0.05 170)</span></div></li>
+      <li><i style="--c:oklch(0.55 0.06 165)"></i><div><b>Worn grid, lines</b><span>oklch(0.55 0.06 165)</span></div></li>
+      <li><i style="--c:oklch(0.78 0.03 235)"></i><div><b>Rain grey, quiet text</b><span>oklch(0.78 0.03 235)</span></div></li>
+      <li><i style="--c:oklch(0.95 0.015 160)"></i><div><b>Chalk, ink</b><span>oklch(0.95 0.015 160)</span></div></li>
+      <li><i style="--c:oklch(0.86 0.16 92)"></i><div><b>Lamp yellow, the accent</b><span>oklch(0.86 0.16 92)</span></div></li>
+    </ul>
+    <div class="why"><h3>Why it fits</h3><p>The table your team works on becomes the page, and its printed grid gives every ticket and pull request a place to line up.</p></div>
+  </section>
+
+  <section class="dir window" aria-labelledby="t2">
+    <div class="head"><h2 id="t2">2. Wet window</h2></div>
+    <p class="thesis">The ticket already knows about the pull request.</p>
+    <div class="sample">
+      <p>Open a task and the branch, the commits and the review are already on it. Nobody has to ask if it is ready.</p>
+      <p class="label" style="margin-top:.75rem">DC-142 / fix/invite-expiry / merged 17:50</p>
+    </div>
+    <dl class="fonts">
+      <div><dt>Display</dt><dd class="d">Hedvig Letters Serif</dd></div>
+      <div><dt>Body</dt><dd>Hanken Grotesk</dd></div>
+      <div><dt>Utility</dt><dd class="u">Spline Sans Mono</dd></div>
+    </dl>
+    <ul class="swatches">
+      <li><i style="--c:oklch(0.88 0.022 235)"></i><div><b>Rain light, background</b><span>oklch(0.88 0.022 235)</span></div></li>
+      <li><i style="--c:oklch(0.94 0.012 235)"></i><div><b>Clear pane, surface</b><span>oklch(0.94 0.012 235)</span></div></li>
+      <li><i style="--c:oklch(0.5 0.035 240)"></i><div><b>Wet road, quiet text</b><span>oklch(0.5 0.035 240)</span></div></li>
+      <li><i style="--c:oklch(0.27 0.035 245)"></i><div><b>Slate roof, ink</b><span>oklch(0.27 0.035 245)</span></div></li>
+      <li><i style="--c:oklch(0.54 0.2 27)"></i><div><b>Bike reflector, the accent</b><span>oklch(0.54 0.2 27)</span></div></li>
+    </ul>
+    <div class="why"><h3>Why it fits</h3><p>It is the calm of a finished day: soft rain light, and one red reflector pointing at the only thing that needs you.</p></div>
+  </section>
+
+  <section class="dir lamp" aria-labelledby="t3">
+    <div class="head"><h2 id="t3">3. Lamp on</h2></div>
+    <p class="thesis">The ticket already knows about the pull request.</p>
+    <div class="sample">
+      <p>Open a task and the branch, the commits and the review are already on it. Nobody has to ask if it is ready.</p>
+      <p class="label" style="margin-top:.75rem">DC-142 / fix/invite-expiry / merged 17:50</p>
+    </div>
+    <dl class="fonts">
+      <div><dt>Display</dt><dd class="d">Sofia Sans Extra Condensed</dd></div>
+      <div><dt>Body</dt><dd>Sofia Sans</dd></div>
+      <div><dt>Utility</dt><dd class="u">Red Hat Mono</dd></div>
+    </dl>
+    <ul class="swatches">
+      <li><i style="--c:oklch(0.87 0.16 93)"></i><div><b>Lamp yellow, accent as background</b><span>oklch(0.87 0.16 93)</span></div></li>
+      <li><i style="--c:oklch(0.94 0.07 95)"></i><div><b>Lit paper, surface</b><span>oklch(0.94 0.07 95)</span></div></li>
+      <li><i style="--c:oklch(0.97 0.012 100)"></i><div><b>Chalk, highlights</b><span>oklch(0.97 0.012 100)</span></div></li>
+      <li><i style="--c:oklch(0.42 0.06 168)"></i><div><b>Mat green, quiet text</b><span>oklch(0.42 0.06 168)</span></div></li>
+      <li><i style="--c:oklch(0.26 0.04 165)"></i><div><b>Deep green, ink</b><span>oklch(0.26 0.04 165)</span></div></li>
+    </ul>
+    <div class="why"><h3>Why it fits</h3><p>The lamp fills the whole room, with tall type like the job tags in the bike shop downstairs. It is the loudest of the three.</p></div>
+  </section>
+
+</main>
+</body>
+</html>

@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DevCollab: a shared board for small dev teams</title>
+<meta name="description" content="A shared board for small dev teams, in early access. The board comes first, and GitHub linking follows.">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<script>document.documentElement.classList.add('js')</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;600&family=Hedvig+Letters+Serif:opsz@12..24&family=Spline+Sans+Mono:wght@400&display=swap">
+<script defer src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/gsap.min.js" integrity="sha384-3vCAhD+a3BOliP3QqjQINn6ZWiZxoqu0WFxX5ZQZgqekDZuSb1mJBrrLMmu94H8f" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/ScrollTrigger.min.js" integrity="sha384-H2WL1iy/jKQQ7MTHU2hskZKNHTYWWD/KgKE1vCNnaWY8An2ESTh23KN/fTp8XS3j" crossorigin="anonymous"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/lenis@1.3.32/dist/lenis.min.js" integrity="sha384-RQrdVij4tV17GVCNldm7ZbzebBRU7iihAQXwoA4F85FcNnzI8ONL7CQz4U/GWj1D" crossorigin="anonymous"></script>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: oklch(0.88 0.022 235);
+    --surface: oklch(0.94 0.012 235);
+    --line: oklch(0.72 0.03 238);
+    --quiet: oklch(0.44 0.035 240);
+    --ink: oklch(0.27 0.035 245);
+    --accent: oklch(0.5 0.19 27);
+    --display: "Hedvig Letters Serif", Georgia, serif;
+    --body: "Hanken Grotesk", "Segoe UI", sans-serif;
+    --utility: "Spline Sans Mono", Consolas, monospace;
+    --gutter: clamp(1.25rem, 4vw, 4rem);
+    --section: clamp(3.25rem, 6vw, 5rem);  /* doubles up between sections: 6.5 to 10rem */
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  *, *::before, *::after { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; scroll-padding-top: 4.5rem; }  /* clears the settled nav */
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 400 1.0625rem/1.6 var(--body); -webkit-font-smoothing: antialiased;
+  }
+  h1, h2, h3, p, ol, ul, dl, dd, figure, blockquote { margin: 0; padding: 0; }
+  ol, ul { list-style: none; }
+  a { color: inherit; text-underline-offset: 0.2em; }
+  a:hover { text-decoration-thickness: 2px; }
+  :focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+  .wrap { width: 100%; max-width: 84rem; margin-inline: auto; padding-inline: var(--gutter); }
+  section { padding-block: var(--section); }
+  h2 { font: 400 clamp(2rem, 4vw, 3.25rem)/1.1 var(--display); letter-spacing: -0.015em; text-wrap: balance; }
+  h3 { font: 400 1.5rem/1.25 var(--display); }
+  .eyebrow, .mono { font: 400 0.8125rem/1.5 var(--utility); }
+  .eyebrow { color: var(--quiet); margin-bottom: 1rem; }
+  .prose { max-width: 48ch; }
+  .ph { color: var(--quiet); }  /* placeholder copy, replaced in Step 3 */
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; min-height: 3rem; padding: 0.75rem 1.5rem;
+    background: var(--accent); color: var(--surface); border-radius: 2px;
+    font: 600 1.0625rem/1.2 var(--body); text-decoration: none; white-space: nowrap;
+    transition: background-color 200ms var(--ease);
+  }
+  .btn:hover { background: var(--ink); }
+
+  /* Photographs */
+  .shot { display: block; width: 100%; height: auto; object-fit: cover; background: color-mix(in oklch, var(--line) 55%, var(--bg)); }
+
+  /* Nav. In flow over the hero, then fixed as a quiet bar once the hero has gone */
+  .top { height: 5.25rem; }
+  .bar { width: 100%; }
+  .stuck .bar { position: fixed; inset: 0 0 auto; z-index: 10; background: color-mix(in oklch, var(--bg) 88%, transparent); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  .stuck .nav { padding-block: 0.75rem; }
+  .nav { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding-block: 1.25rem; }
+  .brand { font: 400 1.5rem/1.25 var(--display); text-decoration: none; }
+  .nav nav { display: flex; align-items: center; gap: 2.5rem; }
+  .login { white-space: nowrap; }
+  .nav .btn { min-height: 2.75rem; padding: 0.6rem 1.1rem; font-size: 1rem; }
+
+  /* Hero */
+  .hero { padding-block: clamp(2.5rem, 5vh, 4rem) var(--section); }
+  .hero .wrap { display: grid; grid-template-columns: 7fr 6fr; gap: 4rem; align-items: center; }
+  h1 { font: 400 clamp(2.75rem, min(7vw, 11svh), 6rem)/1.04 var(--display); letter-spacing: -0.02em; max-width: 13ch; text-wrap: balance; }
+  .lede { max-width: 44ch; margin-top: 2rem; font-size: clamp(1.125rem, 1.5vw, 1.375rem); line-height: 1.5; }
+  .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2rem; margin-top: 2rem; }
+  .friction { margin-top: 1rem; }
+
+  .stage { position: relative; }
+  .board { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr 1fr; gap: 0.75rem 1rem; }
+  .col { display: grid; grid-row: span 3; grid-template-rows: subgrid; }
+  .col h3 { font: 600 1rem/1.4 var(--body); padding-bottom: 0.25rem; }
+  .ticket { display: flex; flex-direction: column; gap: 0.5rem; padding: 1rem; background: var(--surface); border-radius: 2px; }
+  .ticket p { line-height: 1.35; }
+  .ticket .mono { color: var(--quiet); }
+  .ticket .who { margin-top: auto; }
+  .subject { position: relative; z-index: 2; }
+  .subject p { font-weight: 600; }
+  .pr { position: relative; margin-top: 6.5rem; padding: 1.25rem; background: var(--surface); border-radius: 2px; width: 82%; }
+  .pr-top { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.25rem 1rem; }
+  .pr strong { font-weight: 600; }
+  .pr .mono { color: var(--quiet); margin-top: 0.5rem; overflow-wrap: anywhere; }
+  .thread { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 3; }
+  .thread path { fill: none; stroke: var(--accent); stroke-width: 2; }
+  .thread circle { fill: var(--accent); }
+
+  /* Problem */
+  .problem .wrap { display: grid; grid-template-columns: 5fr 7fr; gap: 4rem; align-items: end; }
+  .problem h2 + p { margin-top: 1.5rem; }
+  .problem p + p { margin-top: 1rem; }
+  .room { aspect-ratio: 3 / 2; }
+
+  /* How it works */
+  .how .wrap { display: grid; grid-template-columns: 7fr 4fr; gap: 4rem 6.5rem; }
+  .how h2 { max-width: 16ch; }
+  .steps { position: relative; margin-top: 4rem; padding-left: 3rem; display: grid; gap: 4rem; }
+  .steps::before { content: ""; position: absolute; left: 3px; top: 0.9rem; bottom: 0; width: 2px; background: var(--accent); transform-origin: top; }
+  .steps li { position: relative; }
+  .steps li::before { content: ""; position: absolute; left: -3rem; top: 0.7rem; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); }
+  .steps .note { margin-top: 0.25rem; }
+  .note em, .caption em { font-style: normal; color: var(--accent); }
+  .caption { margin-top: 1rem; }
+  .steps .benefit { margin-top: 0.75rem; max-width: 48ch; }
+  .workflow { aspect-ratio: 3 / 4; align-self: end; }
+
+  /* Proof */
+  .proof h2 { max-width: 18ch; }
+  .teams { margin-top: 4rem; display: grid; gap: 2.5rem; }
+  .teams > div { display: grid; grid-template-columns: 5fr 7fr; gap: 0.5rem 4rem; align-items: baseline; }
+  .teams dt { font: 400 clamp(1.5rem, 2.4vw, 2rem)/1.2 var(--display); }
+  .teams dd { max-width: 48ch; }
+
+  /* Start */
+  .start { margin-top: var(--section); padding-block: clamp(4rem, 8vw, 6.5rem); background: var(--surface); }
+  .start .wrap { display: grid; grid-template-columns: 6fr 5fr; gap: 4rem 6.5rem; align-items: center; }
+  .start p.prose { margin-top: 1.5rem; }
+  .start .btn { margin-top: 2.5rem; }
+  .handoff { aspect-ratio: 4 / 5; }
+
+  footer { padding-block: 4rem; }
+  footer .wrap { display: grid; grid-template-columns: 5fr 7fr; gap: 1.5rem 4rem; }
+  footer ul { display: flex; flex-wrap: wrap; gap: 0.75rem 2rem; }
+  footer .brand + p { margin-top: 0.5rem; }
+
+  /* The process line and its stops. Both read as finished unless the scroll script takes over */
+  .steps::before { transform: scaleY(var(--draw, 1)); }
+  .steps li::before { transition: background-color 200ms var(--ease); }
+  .steps li.ahead::before { background: var(--line); }
+
+  /* Film grain, tinted with ink. Still by default, alive only on desktop with motion allowed */
+  body::after {
+    content: ""; position: fixed; inset: -8rem; z-index: 20; pointer-events: none; opacity: 0.07;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .1 0 0 0 0 .16 0 0 0 0 .22 0 0 0 3 -1.3'/%3E%3C/filter%3E%3Crect width='240' height='240' filter='url(%23g)'/%3E%3C/svg%3E");
+  }
+
+  /* Hover: team rows take one small step right. Links thicken their underline */
+  @media (hover: hover) {
+    .teams dt, .teams dd { transition: translate 200ms var(--ease); }
+    .teams > div:hover :is(dt, dd) { translate: 6px 0; }
+  }
+
+  /* Motion: Smooth & premium. Nothing here is needed to read the page */
+  @keyframes rise { from { opacity: 0; translate: 0 24px; } }
+  @keyframes settle { from { translate: 0 -100%; } }
+  @keyframes leave { to { translate: 0 -100%; } }
+  @keyframes grain { 0% { translate: 0 0; } 17% { translate: -5rem 3rem; } 33% { translate: 4rem -6rem; } 50% { translate: -3rem -4rem; } 67% { translate: 6rem 5rem; } 83% { translate: -6rem -2rem; } }
+  @media (prefers-reduced-motion: no-preference) {
+    html { scroll-behavior: smooth; }
+    html.lenis { scroll-behavior: auto; }
+    .js .rise { animation: rise 900ms var(--ease) calc(var(--i, 0) * 90ms) backwards; }
+    .stuck .bar { animation: settle 500ms var(--ease); }
+    .stuck.leaving .bar { animation: leave 200ms ease-in forwards; }
+  }
+  @media (prefers-reduced-motion: no-preference) and (hover: hover) and (pointer: fine) {
+    body::after { animation: grain 900ms steps(1) infinite; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; } .teams > div:hover :is(dt, dd) { translate: none; } }
+
+  @media (max-width: 900px) {
+    .hero .wrap, .problem .wrap, .how .wrap, .start .wrap, footer .wrap { grid-template-columns: minmax(0, 1fr); }
+    .hero .wrap { gap: 4rem; }
+    .stage { max-width: 36rem; width: 100%; }
+    .pr { width: 100%; margin-top: 4rem; }
+    .workflow, .handoff { aspect-ratio: 4 / 3; }
+    .teams > div { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 600px) {
+    .nav-link, .login { display: none; }
+    .ticket { padding: 0.75rem; }
+    .board { column-gap: 0.75rem; }
+    .nav .btn { padding-inline: 0.8rem; font-size: 0.9375rem; }
+    .steps { padding-left: 2rem; }
+    .steps li::before { left: -2rem; }
+  }
+</style>
+</head>
+<body>
+
+<header class="top" id="header">
+  <div class="bar">
+    <div class="wrap nav">
+      <a class="brand" href="#top">DevCollab</a>
+      <nav aria-label="Main">
+        <a class="nav-link" href="#how">How it works</a>
+        <a class="login" href="/login">Log in</a>
+        <a class="btn" href="/signup">Start a workspace</a>
+      </nav>
+    </div>
+  </div>
+</header>
+
+<main>
+  <section class="hero">
+    <div class="wrap">
+      <div>
+        <p class="eyebrow rise">Early access</p>
+        <h1 class="rise" style="--i: 1">The ticket already knows about the pull request.</h1>
+        <p class="lede rise" style="--i: 2">DevCollab is a shared board for small dev teams, built so a task can show the branch and pull request behind it. The board comes first, and GitHub linking follows.</p>
+        <div class="actions rise" style="--i: 3">
+          <a class="btn" data-pull href="/signup">Start a workspace</a>
+          <a href="#how">See how linking will work</a>
+        </div>
+        <p class="friction rise" style="--i: 4">The board works without a repository.</p>
+      </div>
+
+      <!-- hero: Kanban board with GitHub PR linked. Built in code, final state in the markup. -->
+      <div id="drift">
+      <figure class="rise" style="--i: 3">
+      <div class="stage" id="stage" role="img" aria-label="Preview of GitHub linking. A board with two columns, In review and Done. Ticket DC-142 is linked by a red line to its merged pull request, and has moved to Done.">
+        <div class="board">
+          <div class="col" id="review">
+            <h3>In review</h3>
+            <div class="ticket"><span class="mono">DC-147</span><p>Guest access to one board</p><span class="mono who">RO</span></div>
+          </div>
+          <div class="col" id="done">
+            <h3>Done</h3>
+            <div class="ticket"><span class="mono">DC-138</span><p>Due dates in local time</p><span class="mono who">TN</span></div>
+            <div class="ticket subject" id="ticket"><span class="mono">DC-142</span><p>Invite links expire too early</p><span class="mono who">AM</span></div>
+          </div>
+        </div>
+        <div class="pr" id="pr">
+          <div class="pr-top"><strong>Pull request</strong><span id="state">Merged</span></div>
+          <p class="mono">fix/invite-expiry</p>
+        </div>
+        <svg class="thread" aria-hidden="true"><path id="path" pathLength="1"/><circle id="dotA" r="4"/><circle id="dotB" r="4"/></svg>
+      </div>
+      <figcaption class="caption">A <em>preview</em> of GitHub linking</figcaption>
+      </figure>
+      </div>
+    </div>
+  </section>
+
+  <section class="problem">
+    <div class="wrap">
+      <div class="reveal">
+        <p class="eyebrow">Why it exists</p>
+        <h2>Four tabs to answer one question</h2>
+        <p class="prose">The task is in the tracker, the discussion is in chat, the code is in source control and the status is in a spreadsheet. Finding out whether a pull request is ready means checking all of them. We call that the context switching tax, and we started DevCollab to stop paying it.</p>
+      </div>
+      <img class="shot room reveal" src="assets/room.jpg" width="1536" height="1024" loading="lazy" alt="Four developers at one wooden table beside a rainy window, looking at a planning board on a shared monitor.">
+    </div>
+  </section>
+
+  <section class="how" id="how">
+    <div class="wrap">
+      <div>
+        <div class="reveal">
+          <p class="eyebrow">How it works</p>
+          <h2>One task, from plan to merge</h2>
+        </div>
+        <ol class="steps reveal">
+          <li><h3>Plan the task</h3><p class="note">One <em>owner</em>, one date</p><p class="benefit">Each task has an assignee, a priority and a due date, so nobody starts the day asking what to pick up.</p></li>
+          <li><h3>Link the code</h3><p class="note">Coming <em>after</em> the board</p><p class="benefit">Attach a branch or pull request, and the task will say whether it is open or merged.</p></li>
+          <li><h3>See where it stands</h3><p class="note">One <em>shared</em> activity history</p><p class="benefit">Status changes, new owners and moved dates land in one timeline. Read it over coffee and skip the status meeting.</p></li>
+        </ol>
+      </div>
+      <img class="shot workflow reveal" src="assets/workflow.jpg" width="1152" height="1536" loading="lazy" alt="Blank cards on a green cutting mat, three of them joined by a red thread that turns one corner.">
+    </div>
+  </section>
+
+  <section class="proof">
+    <div class="wrap">
+      <div class="reveal">
+        <p class="eyebrow">Who it's for</p>
+        <h2>Teams that fit around one table</h2>
+      </div>
+      <dl class="teams reveal">
+        <div><dt>Small dev teams</dt><dd>The lead can see who has which task and when it is due, without asking for an update.</dd></div>
+        <div><dt>Student project groups</dt><dd>The activity history shows who moved what, and when. Useful when everyone shares one grade.</dd></div>
+        <div><dt>Freelancers and clients</dt><dd>Clients join as guests. They can read the boards you share with them, and comment where you allow it.</dd></div>
+      </dl>
+    </div>
+  </section>
+
+  <section class="start" id="start">
+    <div class="wrap">
+      <div class="reveal">
+        <p class="eyebrow">Start here</p>
+        <h2>Put the first ticket on the board</h2>
+        <p class="prose">Name a workspace, send your team their invite links, and add the task you are working on today.</p>
+        <a class="btn" data-pull href="/signup">Start a workspace</a>
+      </div>
+      <img class="shot handoff reveal" src="assets/handoff.jpg" width="1216" height="1520" loading="lazy" alt="Someone in a blue jumper reaching for a navy raincoat beside a rainy window, with a red light on the bicycle next to them.">
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <div><p class="brand">DevCollab</p><p>Made for teams who like leaving on time.</p></div>
+    <ul class="ph"><li>[Contact email]</li><li>[GitHub repo link]</li><li>[Social link]</li></ul>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const stage = $('stage'), ticket = $('ticket'), pr = $('pr'), state = $('state');
+  const path = $('path'), dotA = $('dotA'), dotB = $('dotB');
+  const ease = t => 1 - Math.pow(1 - t, 4);
+  const clamp = t => Math.min(1, Math.max(0, t));
+  let drawn = 1, moved = 1;   // 1 and 1 is the finished picture
+
+  function render() {
+    const narrow = innerWidth <= 900;
+    const shift = ($('review').offsetLeft - $('done').offsetLeft) * (1 - moved);
+    ticket.style.transform = shift ? `translateX(${shift}px)` : '';
+
+    // Measure without transforms, so parallax never bends the line
+    const s = stage.getBoundingClientRect(), k = ticket.getBoundingClientRect(), p = pr.getBoundingClientRect();
+    const ax = k.left - s.left + k.width / 2, ay = k.bottom - s.top;
+    const by = p.top - s.top;
+    const doneX = $('done').offsetLeft + $('done').offsetWidth / 2;
+    let bx = narrow ? doneX : p.left - s.left + 40;
+    if (Math.abs(bx - ax) < 2) bx = ax;   // rounding must not kink a straight line
+    const mid = ay + (by - ay) / 2, dx = bx - ax, dir = Math.sign(dx);
+    const r = Math.min(10, Math.abs(dx) / 2, (by - ay) / 2);
+    path.setAttribute('d', `M${ax} ${ay}V${mid - r}Q${ax} ${mid} ${ax + dir * r} ${mid}H${bx - dir * r}Q${bx} ${mid} ${bx} ${mid + r}V${by}`);
+    path.style.strokeDasharray = drawn < 1 ? '1 1' : 'none';
+    path.style.strokeDashoffset = drawn < 1 ? 1 - drawn : 0;
+    path.style.opacity = drawn > 0 ? 1 : 0;
+    dotA.setAttribute('cx', ax); dotA.setAttribute('cy', ay);
+    dotB.setAttribute('cx', bx); dotB.setAttribute('cy', by);
+    dotB.style.opacity = drawn >= 1 ? 1 : 0;
+    state.textContent = drawn >= 1 && (moved > 0) ? 'Merged' : 'Open';
+  }
+
+  function play() {
+    drawn = 0; moved = 0; render();
+    let t0;
+    const tick = now => {
+      t0 ??= now;
+      const t = now - t0;
+      drawn = ease(clamp((t - 900) / 1100));
+      if (t >= 2000) drawn = 1;
+      moved = t < 2400 ? 0 : ease(clamp((t - 2400) / 1100));
+      if (calm.matches) drawn = moved = 1;
+      render();
+      if (moved < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+
+  if (calm.matches) render(); else play();
+  new ResizeObserver(render).observe(stage);
+  document.fonts?.ready.then(render);
+
+  // Nav settles into a bar once the hero has gone, and leaves the way it came
+  const header = $('header');
+  let going;
+  new IntersectionObserver(([hero]) => {
+    const past = !hero.isIntersecting && hero.boundingClientRect.bottom <= 0;
+    clearTimeout(going);
+    if (past) { header.classList.remove('leaving'); header.classList.add('stuck'); }
+    else if (calm.matches) header.classList.remove('stuck', 'leaving');
+    else if (header.classList.contains('stuck')) {
+      header.classList.add('leaving');
+      going = setTimeout(() => header.classList.remove('stuck', 'leaving'), 200);
+    }
+  }).observe(document.querySelector('.hero'));
+})();
+</script>
+
+<script type="module">
+// Scroll motion. If either library is missing, the page stays complete and still.
+const { gsap, ScrollTrigger, Lenis } = window;
+if (gsap && ScrollTrigger) {
+  gsap.registerPlugin(ScrollTrigger);
+  const mm = gsap.matchMedia();
+  const moving = '(prefers-reduced-motion: no-preference)';
+  const desk = `${moving} and (hover: hover) and (pointer: fine) and (min-width: 901px)`;
+
+  mm.add(moving, () => {
+    // One shared, quiet reveal
+    gsap.utils.toArray('.reveal').forEach(el => gsap.from(el, {
+      y: 28, opacity: 0, duration: 0.9, ease: 'power3.out', clearProps: 'transform,opacity',
+      scrollTrigger: { trigger: el, start: 'top 88%', once: true }
+    }));
+    // The process line draws with the scroll, and each stop lights as the line reaches it
+    const steps = document.querySelector('.steps'), stops = [...steps.children];
+    gsap.fromTo(steps, { '--draw': 0 }, { '--draw': 1, ease: 'none', scrollTrigger: {
+      trigger: steps, start: 'top 72%', end: 'bottom 62%', scrub: 0.6
+    }, onUpdate() {
+      const y = this.progress() * steps.offsetHeight;
+      stops.forEach(li => li.classList.toggle('ahead', li.offsetTop > y + 4));
+    } });
+    return () => stops.forEach(li => li.classList.remove('ahead'));
+  });
+
+  mm.add(desk, () => {
+    // Gentle hero parallax
+    gsap.to('#drift', { y: 80, ease: 'none', scrollTrigger: { trigger: '.hero', start: 'top top', end: 'bottom top', scrub: true } });
+
+    // Inertia
+    let lenis, raf;
+    if (Lenis) {
+      lenis = new Lenis({ lerp: 0.11, anchors: true });
+      lenis.on('scroll', ScrollTrigger.update);
+      raf = t => lenis.raf(t * 1000);
+      gsap.ticker.add(raf);
+      gsap.ticker.lagSmoothing(0);
+    }
+
+    // The primary action leans toward the pointer
+    const pulls = gsap.utils.toArray('[data-pull]').map(el => ({
+      el, x: gsap.quickTo(el, 'x', { duration: 0.5, ease: 'power3' }), y: gsap.quickTo(el, 'y', { duration: 0.5, ease: 'power3' })
+    }));
+    const lean = e => pulls.forEach(({ el, x, y }) => {
+      const b = el.getBoundingClientRect(), tx = +gsap.getProperty(el, 'x'), ty = +gsap.getProperty(el, 'y');
+      const dx = e.clientX - (b.left - tx + b.width / 2), dy = e.clientY - (b.top - ty + b.height / 2);
+      const near = Math.abs(dx) < b.width / 2 + 36 && Math.abs(dy) < b.height / 2 + 36;
+      x(near ? dx * 0.12 : 0); y(near ? dy * 0.2 : 0);
+    });
+    addEventListener('pointermove', lean, { passive: true });
+
+    return () => {
+      removeEventListener('pointermove', lean);
+      if (lenis) { gsap.ticker.remove(raf); lenis.destroy(); }
+    };
+  });
+
+  document.fonts?.ready.then(() => ScrollTrigger.refresh());
+}
+</script>
+</body>
+</html>
