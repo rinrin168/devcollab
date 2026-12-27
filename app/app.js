@@ -1,4 +1,4 @@
-import { h, api, say, field, form, input, select, when, showDate, isLate, initials } from './lib.js';
+import { h, api, say, field, form, input, select, when, showDate, icon, tile } from './lib.js';
 import { boardView } from './board.js';
 
 const root = document.getElementById('app');
@@ -65,18 +65,19 @@ const h1 = t => h('h1', { tabindex: '-1' }, t);
 const reload = () => { current = null; return show(); };
 const refreshMe = async () => { me = await api('GET', '/me'); };
 
-function frame({ ws, tab, project }, ...content) {
-  const link = (href, label) => h('a', { href, 'aria-current': tab === label ? 'page' : null }, label);
-  return h('div', { class: ws ? 'frame roomy' : 'frame' },
+function frame({ ws, tab, project, art }, ...content) {
+  const link = (href, label) => h('a', { href, 'aria-current': tab === label ? 'page' : null }, icon(label.toLowerCase()), label);
+  return h('div', { class: ws ? 'frame roomy' : art ? 'frame split' : 'frame' },
     h('a', { class: 'skip', href: '#main', onclick: e => { e.preventDefault(); document.getElementById('main').focus(); } }, 'Skip to content'),
     h('header', { class: 'side' },
-      h('a', { class: 'brand', href: me ? '/w' : '/' }, 'DevCollab'),
-      ws && h('a', { class: 'ws', href: `/w/${ws.id}` }, ws.name),
+      h('a', { class: 'brand', href: me ? '/w' : '/' }, h('img', { class: 'logo', src: '/assets/favicon.svg', alt: '', width: 24, height: 24 }), 'DevCollab'),
+      ws && h('a', { class: 'ws', href: `/w/${ws.id}` }, tile(ws.name), ws.name),
       ws && h('nav', { 'aria-label': 'Workspace' }, link(`/w/${ws.id}`, 'Projects'),
         ws.projects.length > 0 && h('ul', { class: 'jump' }, ws.projects.map(p => h('li', {}, h('a', { href: `/w/${ws.id}/p/${p.id}`, 'aria-current': project?.id === p.id ? 'true' : null }, h('span', {}, p.name), h('span', { class: 'mono' }, p.key))))),
         ws.can.people && link(`/w/${ws.id}/people`, 'People'), link(`/w/${ws.id}/settings`, 'Settings')),
-      me && h('div', { class: 'me' }, h('a', { href: '/account', 'aria-label': `${me.user.name}, your account`, 'aria-current': tab === 'Account' ? 'page' : null }, me.user.name), h('button', { class: 'link', onclick: logout }, 'Log out'))),
-    h('main', { id: 'main', tabindex: '-1' }, content));
+      me && h('div', { class: 'me' }, tile(me.user.name, 'soft'), h('a', { href: '/account', 'aria-label': `${me.user.name}, your account`, 'aria-current': tab === 'Account' ? 'page' : null }, me.user.name), h('button', { class: 'link', onclick: logout }, 'Log out'))),
+    h('main', { id: 'main', tabindex: '-1' }, content),
+    art && h('img', { class: 'art', src: '/assets/workflow.jpg', alt: '' }));
 }
 async function logout() { try { await api('POST', '/logout'); } catch (e) { if (e.status !== 401) return say(e.message); } me = null; go('/login'); }
 
@@ -93,7 +94,7 @@ function authView(kind, { mail = '', after = nextPath() } = {}) {
     field('Email', input('email', { type: 'email', autocomplete: 'email', value: mail, readonly: !!mail, autofocus: !isNew && !mail })),
     field('Password', input('password', { type: 'password', autocomplete: isNew ? 'new-password' : 'current-password', autofocus: !isNew && !!mail }), isNew && 'At least 10 characters.'),
     !isNew && h('p', {}, h('a', { href: '/forgot' }, 'Forgot your password?')));
-  return { title: isNew ? 'Create account' : 'Log in', el: frame({}, h('div', { class: 'page narrow' },
+  return { title: isNew ? 'Create account' : 'Log in', el: frame({ art: true }, h('div', { class: 'page narrow' },
     h1(isNew ? 'Start a workspace' : 'Log in'), isNew && h('p', {}, 'First, an account. You name the workspace next.'), el,
     h('p', { class: 'aside' }, isNew ? 'Already have an account? ' : 'New here? ', h('a', { href: (isNew ? '/login' : '/signup') + search }, isNew ? 'Log in' : 'Create an account')))) };
 }
@@ -106,15 +107,15 @@ function forgotView() {
       title.focus();
     } }, field('Email', input('email', { type: 'email', autocomplete: 'email', autofocus: true, value: me?.user.email }))),
     h('p', { class: 'aside' }, me ? h('a', { href: '/account' }, 'Back to your account') : h('a', { href: '/login' }, 'Back to log in')));
-  return { title: 'Reset your password', el: frame({}, page) };
+  return { title: 'Reset your password', el: frame({ art: true }, page) };
 }
 async function resetView(token) {
   let email;
   try { ({ email } = await api('GET', `/resets/${token}`)); } catch (e) {
     if (e.status !== 404) throw e;
-    return { title: 'Link expired', el: frame({}, h('div', { class: 'page narrow' }, h1('This link no longer works'), h('p', {}, 'Reset links work once, for 1 hour.'), h('p', { class: 'aside' }, h('a', { href: '/forgot' }, 'Get a new link')))) };
+    return { title: 'Link expired', el: frame({ art: true }, h('div', { class: 'page narrow' }, h1('This link no longer works'), h('p', {}, 'Reset links work once, for 1 hour.'), h('p', { class: 'aside' }, h('a', { href: '/forgot' }, 'Get a new link')))) };
   }
-  return { title: 'Choose a new password', el: frame({}, h('div', { class: 'page narrow' }, h1('Choose a new password'), h('p', {}, 'This logs you out everywhere else.'),
+  return { title: 'Choose a new password', el: frame({ art: true }, h('div', { class: 'page narrow' }, h1('Choose a new password'), h('p', {}, 'This logs you out everywhere else.'),
     form({ action: 'Save new password', onsave: async f => { await api('POST', `/resets/${token}`, { password: f.password.value }); await refreshMe(); await go('/w', { replace: true }); say('Password changed. You are logged in.'); } },
       field('Email', input('email', { type: 'email', autocomplete: 'username', value: email, readonly: true })),
       field('New password', input('password', { type: 'password', autocomplete: 'new-password', autofocus: true }), 'At least 10 characters.')))) };
@@ -140,7 +141,7 @@ async function inviteView(token) {
   if (me?.user.email === i.email) body = form({ action: 'Join workspace', onsave: async () => { const { workspaceId } = await api('POST', `/invites/${token}/accept`); await refreshMe(); go(`/w/${workspaceId}`); } });
   else if (me) body = h('div', {}, h('p', {}, `You are logged in as ${me.user.email}. Log out, then open this link again with the invited address.`), h('button', { class: 'btn', onclick: async () => { await api('POST', '/logout'); me = null; reload(); } }, 'Log out'));
   else { const auth = authView(i.hasAccount ? 'login' : 'signup', { mail: i.email, after: path }); body = auth.el.querySelector('form'); }
-  return { title: 'Invite', el: frame({}, h('div', { class: 'page narrow' }, h1(`Join ${i.workspace}`), intro, body)) };
+  return { title: 'Invite', el: frame({ art: true }, h('div', { class: 'page narrow' }, h1(`Join ${i.workspace}`), intro, body)) };
 }
 
 // ---------- workspaces ----------
@@ -150,7 +151,7 @@ async function homeView() {
   const make = form({ action: 'Create workspace', onsave: async f => { const w = await api('POST', '/workspaces', { name: f.elements.name.value }); await refreshMe(); go(`/w/${w.id}`); } },
     field('Workspace name', input('name', { maxlength: 80, autofocus: first }), 'Usually your team or company name.'));
   return { title: 'Workspaces', el: frame({}, h('div', { class: 'page narrow' }, h1(first ? 'Name your workspace' : 'Your workspaces'),
-    !first && h('ul', { class: 'list' }, list.map(w => h('li', {}, h('a', { class: 'big', href: `/w/${w.id}` }, w.name), h('span', { class: 'quiet' }, ROLE[w.role][0])))),
+    !first && h('ul', { class: 'list' }, list.map(w => h('li', {}, tile(w.name), h('a', { class: 'big', href: `/w/${w.id}` }, w.name), h('span', { class: 'quiet' }, ROLE[w.role][0])))),
     first ? make : h('details', {}, h('summary', {}, 'Create another workspace'), make))) };
 }
 async function projectsView(wid) {
@@ -159,7 +160,7 @@ async function projectsView(wid) {
     field('Project name', input('name', { maxlength: 80, autofocus: first })), field('Short code, optional', input('key', { maxlength: 5, class: 'short' }), 'Goes in front of ticket numbers, like DC-142. Leave it empty and one is made from the name.'));
   return { title: ws.name, el: frame({ ws, tab: 'Projects' }, h('div', { class: 'page' }, h1(first && make ? 'Start with a project' : 'Projects'),
     first ? !make && h('p', {}, 'No project has been shared with you yet. Ask whoever invited you.')
-      : h('ul', { class: 'list' }, ws.projects.map(p => h('li', {}, h('a', { class: 'big', href: `/w/${wid}/p/${p.id}` }, p.name), h('span', { class: 'mono' }, p.key), h('div', { class: 'progress' }, h('span', { class: 'quiet' }, p.open + p.done ? `${p.open} open, ${p.done} done` : 'No tasks yet'), p.open + p.done > 0 && h('progress', { max: p.open + p.done, value: p.done, 'aria-label': `${p.name}, tasks done` }))))),
+      : h('ul', { class: 'list' }, ws.projects.map(p => h('li', {}, h('span', { class: 'mono tile soft' }, p.key), h('a', { class: 'big', href: `/w/${wid}/p/${p.id}` }, p.name), h('div', { class: 'progress' }, h('span', { class: 'quiet' }, p.open + p.done ? `${p.open} open, ${p.done} done` : 'No tasks yet'), p.open + p.done > 0 && h('progress', { max: p.open + p.done, value: p.done, 'aria-label': `${p.name}, tasks done` }))))),
     make && (first ? h('div', { class: 'narrow' }, make) : h('details', { class: 'narrow' }, h('summary', {}, 'Create another project'), make)))) };
 }
 async function settingsView(wid) {
@@ -188,7 +189,7 @@ async function peopleView(wid) {
   const boss = ws.role === 'owner', roles = ['admin', 'lead', 'member', 'guest'].filter(r => boss || r !== 'admin');
   const row = p => {
     const may = ws.can.manage && p.id !== me.user.id && p.role !== 'owner' && (boss || p.role !== 'admin');
-    return h('li', {}, h('div', { class: 'grow' }, h('strong', {}, p.name), p.id === me.user.id && h('span', { class: 'quiet' }, ' (you)'), p.email && h('div', { class: 'quiet' }, p.email)),
+    return h('li', {}, tile(p.name), h('div', { class: 'grow' }, h('strong', {}, p.name), p.id === me.user.id && h('span', { class: 'quiet' }, ' (you)'), p.email && h('div', { class: 'quiet' }, p.email)),
       may ? select('role', roles.map(r => [r, ROLE[r][0]]), p.role, { 'aria-label': `Role for ${p.name}`, onchange: async e => {
         try { await api('PATCH', `/workspaces/${wid}/people/${p.id}`, { role: e.target.value }); say(`${p.name} is now ${ROLE[e.target.value][0].toLowerCase()}.`); p.role = e.target.value; } catch (x) { e.target.value = p.role; say(x.message); }
       } }) : h('span', {}, ROLE[p.role][0]),
@@ -223,7 +224,7 @@ async function peopleView(wid) {
 async function inProject(wid, pid, tab, view) {
   const [ws, project] = await Promise.all([api('GET', `/workspaces/${wid}`), api('GET', `/projects/${pid}`)]), base = `/w/${wid}/p/${pid}`;
   if (project.workspace.id !== wid) { go(`/w/${project.workspace.id}/p/${pid}`, { replace: true }); return null; }
-  const link = (label, href) => h('a', { href, 'aria-current': tab === label ? 'page' : null }, label);
+  const link = (label, href) => h('a', { href, 'aria-current': tab === label ? 'page' : null }, icon(label === 'Board' ? 'projects' : label.toLowerCase()), label);
   const tabs = h('nav', { 'aria-label': 'Project' }, link('Board', base), link('History', `${base}/history`), project.can.share && link('Access', `${base}/access`), project.can.settings && link('Settings', `${base}/settings`));
   const out = await view({ project, base, ws, me: me.user });
   const head = h('div', { class: 'phead' }, h('div', { class: 'title-row' }, h1(project.name), out.actions), tabs);
@@ -265,7 +266,7 @@ async function accessView({ project }) {
       try { await save(p, { [key]: e.target.checked }); const c = e.target.closest('li').querySelectorAll('input')[1]; if (c && key === 'access') c.disabled = !p.access; } catch (x) { e.target.checked = !e.target.checked; say(x.message); }
     } }), label);
     if (p.role === 'guest' && !p.access) p.canComment = false;
-    return h('li', {}, h('div', { class: 'grow' }, h('strong', {}, p.name), h('div', { class: 'quiet' }, ROLE[p.role][0])), box('access', 'Can open', p.always), p.role === 'guest' && box('canComment', 'Can comment', !p.access));
+    return h('li', {}, tile(p.name), h('div', { class: 'grow' }, h('strong', {}, p.name), h('div', { class: 'quiet' }, ROLE[p.role][0])), box('access', 'Can open', p.always), p.role === 'guest' && box('canComment', 'Can comment', !p.access));
   }))) };
 }
 /** A read-only value with a button that copies it. */

@@ -1,6 +1,6 @@
 # DevCollab design system
 
-Direction: **Wet window** (option 2, chosen because the founder asked for the more professional one).
+Direction: **Clear pane**. It replaced "Wet window" on Dec 27, 2026, when the founder asked for a modern look for the whole site, with references from Mobbin. The story, the copy rules and the red line carry over.
 This file is the source of truth. Every later step reads it, and nothing gets invented outside it.
 
 ## Brand & thesis
@@ -22,66 +22,59 @@ This file is the source of truth. Every later step reads it, and nothing gets in
 
 ## Palette (OKLCH, named roles)
 
-| Role | Name | Value | Use |
-|---|---|---|---|
-| `bg` | Rain light | `oklch(0.88 0.022 235)` | Page background |
-| `surface` | Clear pane | `oklch(0.94 0.012 235)` | Board, tickets, text on accent |
-| `line` | Wet glass | `oklch(0.72 0.03 238)` | Dividers and decoration only |
-| `quiet` | Wet road | `oklch(0.44 0.035 240)` | Secondary text |
-| `ink` | Slate roof | `oklch(0.27 0.035 245)` | Text, focus rings |
-| `accent` | Bike reflector | `oklch(0.5 0.19 27)` | The one saturated colour |
+| Role | Value | Use |
+|---|---|---|
+| `paper` | `oklch(0.995 0.002 240)` | Page, main panel, cards, fields |
+| `bg` | `oklch(0.965 0.006 240)` | App frame, board columns, quiet sections |
+| `wash` | `oklch(0.925 0.011 240)` | Hover, the current place, soft tiles, the stand behind the hero product |
+| `line` | `oklch(0.895 0.012 240)` | Hairlines between things, card outlines |
+| `edge` | `oklch(0.64 0.025 240)` | Outlines of fields and buttons, about 3:1 |
+| `quiet` | `oklch(0.49 0.028 242)` | Secondary text |
+| `ink` | `oklch(0.235 0.028 245)` | Text, tiles, focus rings, the closing panel |
+| `accent` | `oklch(0.54 0.205 27)` | The one saturated colour |
+| `press` | `oklch(0.46 0.18 27)` | The accent button under the pointer |
 
-Contrast, calculated:
-
-| Pair | Ratio |
-|---|---|
-| `ink` on `bg` | 10.5:1 |
-| `ink` on `surface` | 12.6:1 |
-| `quiet` on `bg` | 5.4:1 |
-| `accent` on `bg` | 4.6:1 |
-| `surface` on `accent` | 5.6:1 |
-
-- `line` is 1.7:1 on `bg`. Never use it for text or as the only edge of a control.
-- `quiet` and `accent` are slightly darker than in `design-preview.html`, to pass 4.5:1.
-- Accent goes on the primary action, the reflector line, and one accented word per caption. Nowhere else.
-- Red never means "error" or "overdue" on this page. It means "linked".
+- Every piece of text passes 4.5:1 against what is behind it. The browser checks measure it.
+- `line` is decoration. It is never the only edge of a control: that is `edge`.
+- Accent goes on the primary action, the red line, and one accented word per caption. Nowhere else.
+- Red never means "error" or "overdue". It means "linked", or "this is the main thing to press".
 - OKLCH only. Never pure `#000` or `#fff`. Neutrals stay between hue 235 and 245.
 - Light theme only.
 
 ## Type
 
-- **Display:** Hedvig Letters Serif, 400. Fallback Georgia, serif.
-- **Body:** Hanken Grotesk, 400 and 600. Fallback Segoe UI, sans-serif.
+- **Text and headings:** Hanken Grotesk, 400 and 600. Fallback Segoe UI, sans-serif.
 - **Utility:** Spline Sans Mono, 400. Fallback Consolas, monospace.
 
-| Step | Size | Line height | Face |
+| Step | Size | Line height | Tracking |
 |---|---|---|---|
-| Thesis | `clamp(2.75rem, min(7vw, 11svh), 6rem)` | 1.04 | Display, tracking -0.02em |
-| Section heading | `clamp(2rem, 4vw, 3.25rem)` | 1.1 | Display, tracking -0.015em |
-| Row heading | `1.5rem` | 1.25 | Display |
-| Lede | `clamp(1.125rem, 1.5vw, 1.375rem)` | 1.5 | Body |
-| Body | `1.0625rem` | 1.6 | Body |
-| Utility | `0.8125rem` | 1.5 | Utility |
+| Thesis | `clamp(2.5rem, min(6.2vw, 10svh), 5.25rem)` | 1.02 | -0.04em |
+| Section heading | `clamp(1.875rem, 3.6vw, 3rem)` | 1.08 | -0.032em |
+| Row heading | `1.375rem` | 1.25 | -0.018em |
+| App screen title | `clamp(1.5rem, 2.2vw, 1.875rem)` | 1.2 | -0.022em |
+| App section title | `1.125rem` | 1.35 | -0.01em |
+| Body | `1.0625rem` on the page, `1rem` in the app | 1.55 to 1.6 | 0 |
+| Utility | `0.8125rem` | 1.5 | 0 |
 
-**Do:** let the serif carry size, not weight. Keep body text under 62 characters a line. Use the utility face for real identifiers: ticket numbers, branch names, times, eyebrows.
+**Do:** make headings with size, weight 600 and tight tracking. Keep body text under 62 characters a line. Use the utility face for real identifiers: ticket numbers, branch names, initials, short codes.
 
-**Don't:** fake a bold Hedvig (it ships in one weight), set paragraphs in mono, italicise one word of a heading for effect, or add a fourth face.
+**Don't:** use weights above 600, set paragraphs in mono, italicise one word of a heading for effect, or add a third face.
 
 ## Layout & spacing
 
-- 12 columns on desktop, 4 on mobile. Max width `84rem`. Gutter `clamp(1.25rem, 4vw, 4rem)`.
-- Spacing steps in rem: 0.5, 1, 1.5, 2.5, 4, 6.5, 10. Sections use 6.5 to 10, and content inside a group uses 0.5 to 1.5.
-- Left-aligned and asymmetric. Text usually holds 5 to 7 columns, and the empty side is deliberate.
-- Corners are square, or 2px on tickets and buttons. No drop shadows. Depth comes from `surface` on `bg`.
+- 12 columns on desktop, 4 on mobile. Max width `80rem`. Gutter `clamp(1.25rem, 4vw, 3rem)`.
+- Headings sit left with their text beside them, usually 5 to 7 columns each. Not centred.
+- **Corners:** 8px on controls, 10px on cards, 14px on panels, 24px on the large pictures of the landing page.
+- **Depth:** `paper` on `bg`, with a hairline. Cards get a barely visible shadow. Only things that float (the task panel, messages, the hero window) get a real one.
 - Breakpoints at 900px and 600px. No horizontal scrolling at 320px.
 
 ## Signature element
 
-**The reflector line.** One continuous 2px red line that leaves a ticket, travels across the page and arrives at its pull request. It is the thesis drawn literally.
+**The reflector line.** One continuous red line that leaves a ticket, travels across the page and arrives at its pull request. It is the thesis drawn literally.
 
 - In the hero it connects ticket DC-142 to its pull request. When it lands, the ticket moves from In review to Done.
-- It turns only at right angles with a small radius, like a route on a map.
-- One line on the page. It may reappear further down as the same line continuing, never as decoration.
+- It drops from the ticket, turns once at a right angle with a small radius, and enters the pull request from the side.
+- It reappears once, as the line joining the three steps, and very small in the logo. Never as decoration.
 - On mobile it runs vertically.
 
 ## Motion
@@ -93,11 +86,11 @@ Contrast, calculated:
 - Easing `cubic-bezier(0.22, 1, 0.36, 1)`. 200ms for interface, 700 to 1100ms for the hero.
 
 **Polish** (built in Step 5)
-- Film grain, ink-tinted, 7% opacity. It moves on desktop only and is still elsewhere.
 - Magnetic primary action in the hero and closing section, desktop only.
 - GSAP reveals, one shared move. The process line draws with the scroll and its stops light as the line arrives.
-- Hero content rises in once on load. The nav returns as a blurred, 88% opaque bar once the hero has gone.
-- Hover: team rows step 6px right, links get a thicker underline, buttons turn `ink`.
+- Hero content rises in once on load. The nav is a plain solid bar that stays at the top.
+- Hover: team rows step 6px right, links get a thicker underline, buttons darken.
+- **Removed: film grain.** It made the clean surfaces look dirty.
 - **Removed: the custom cursor.** Its red dot matched the ends of the reflector line and competed with it. Red means "linked", so the pointer does not get to be red.
 - GSAP 3.15.1 and Lenis 1.3.32 load from jsDelivr, pinned with integrity hashes. If they fail, the page is complete without them.
 
@@ -107,13 +100,16 @@ Under `prefers-reduced-motion` the line is already drawn, the ticket is already 
 
 ## Components
 
-- **Primary button:** `accent` fill, `surface` text, Body 600, 2px corners, at least 48px tall. Label: "Start a workspace".
-- **Text link:** `ink`, underlined, 0.2em offset. Hover thickens the underline.
-- **Ticket:** `surface` fill, utility ID, body title, assignee initials. No coloured side stripe.
-- **Pull request:** `surface` fill, branch name in utility, state in words.
-- **Board:** To do, In progress, In review, Done. Names only, no colour coding.
-- **Eyebrow:** utility face, `quiet`, one per section, 1 to 3 words.
-- **Focus:** 3px `ink` outline, 3px offset, on everything interactive.
+- **Primary button:** `accent` fill, `paper` text, weight 600. 48px tall on the page, 40px in the app. Label: "Start a workspace".
+- **Second button:** `paper` with an `edge` outline.
+- **Text link:** `ink` or `quiet`, underlined, 0.2em offset. Hover thickens the underline.
+- **Ticket:** `paper`, hairline, utility ID, title in 600, assignee initials in an `ink` tile. No coloured side stripe.
+- **Pull request:** branch name in utility, state in a small `ink` chip, always in words.
+- **Hero window:** the real app drawn in code, with sidebar and four columns. Under 900px only In review and Done show.
+- **Step previews:** each step shows a piece of the real app: task facts, linked code, history. They never show anything the app cannot do.
+- **Icons:** 16px outlines, 1.5px stroke, drawn in `app/lib.js`. Always beside words, or on a button with a spoken label.
+- **Eyebrow:** 600, `quiet`, one per section, 1 to 3 words. "Early access" sits in a pill.
+- **Focus:** 2px `ink` outline on everything interactive.
 
 ## Copy rules
 
@@ -137,10 +133,10 @@ One look for all of it: late-afternoon rain light from a window on the left, gre
 | Hero | Built in HTML and SVG | Board, ticket, reflector line, pull request | Code |
 | The room | `assets/room.jpg` | Long table by a rainy window, board on a monitor, people seen from behind or side-on | Generated |
 | The handoff | `assets/handoff.jpg` | Reaching for a coat at the end of the day, red bike light in frame | Generated |
-| Workflow detail | `assets/workflow.jpg` | Close view of the green cutting mat, a notebook and keyboard | Generated |
-| Favicon | `assets/favicon.svg` | Two tickets joined by a line, `ink` and `bg` | Drawn |
+| Beside the account forms | `assets/workflow.jpg` | Close view of the green cutting mat, a notebook and keyboard | Generated |
+| Favicon | `assets/favicon.svg` | Two tickets joined by the red line on `ink`. Also the logo mark | Drawn |
 
-Aspect ratios: room 3:2, workflow 3:4, handoff 4:5. On screens under 900px, workflow and handoff crop to 4:3, so keep the subject central.
+Aspect ratios: room 3:2, workflow 3:4, handoff 4:5. The room is shown at 21:9 on wide screens. On screens under 900px the room is 3:2 and the handoff 4:3, and the workflow picture is hidden, so keep the subject central.
 
 Page spine: hero, problem and origin story, how it works, proof by team type, start, footer.
 
@@ -154,19 +150,19 @@ Page spine: hero, problem and origin story, how it works, proof by team type, st
 
 ## The app
 
-Same palette, type and copy rules as the landing page, with less drama: no grain, no scroll motion, no photographs.
+Same palette, type and copy rules as the landing page, with less drama: no scroll motion, and one photograph only, beside the forms people see before they are in.
 
-- **Layers:** the app sits on `surface`, columns and grouped fields on `bg`, and anything you read or type into on `paper`, `oklch(0.985 0.005 235)`. Depth comes from these three steps, never from shadows.
-- **Sidebar:** `ink`, 15.5rem, on screens over 900px. It holds the workspace, its projects, People, Settings and the account. The current place is filled with `surface`. On smaller screens it becomes a bar on top. Secondary text on `ink` uses `line`, at about 6:1.
-- **Outside a workspace** (log in, sign up, account) there is one `paper` panel, centred on `bg`.
-
+- **Frame:** on screens over 900px the app is a `bg` frame with a 15.5rem sidebar and one rounded `paper` panel for the work. On smaller screens the sidebar becomes a bar on top.
+- **Sidebar:** the workspace in an outlined tile, its projects with their short codes, People, Settings, and the account at the bottom. The current place is filled with `wash`.
+- **Outside a workspace:** log in, sign up, reset and invites put the form on the left and the picture on the right. Your workspaces and your account are one `paper` panel, centred on `bg`.
 - **Red** marks the one main action on a screen. It is never used for errors, overdue dates or deleting. Those are said in words, in ink, at weight 600.
-- **Buttons:** one filled red button per screen. Everything else is outlined in ink or an underlined text button. Deleting asks for a second click, or for the name to be typed when it takes more than one task with it.
-- **Board:** columns are `bg` panels that fill the height of the screen. Each has its name, a count, and an ink ring that fills up from To do to Done. Cards are `paper`, 2px corners, no shadow, with an outline on hover. An empty column says what it is for.
+- **Buttons:** one filled red button per screen. Everything else is outlined or an underlined text button. Deleting asks for a second click, or for the name to be typed when it takes more than one task with it.
+- **Lists** are one outlined panel with rows inside, never a grid of matching cards. History is a timeline.
+- **Board:** columns are `bg` panels that fill the height of the screen. Each has its name, a count, an ink ring that fills up from To do to Done, and a plus. An empty column says what it is for. Above them: the counts, a thin progress bar and the team.
+- **Cards** show their facts as small outlined chips with an icon and words. High priority is a soft chip, urgent and overdue are the strong ones.
 - **Linked code** is said in words on cards ("Pull request 12 merged") and listed under Code in the task. Pull requests come first, then branches, then commits.
-- **Initials** sit in square ink tiles. High and urgent priority are outlined words. On phones the columns scroll sideways and the next one always shows its edge.
-- **Task panel:** slides in from the right over 320ms, and does not move with reduced motion. Status is also a menu, so nobody has to drag.
-- **Ticket numbers** are the only place the mono face appears, apart from initials and short codes.
+- **Initials** sit in rounded ink tiles. On phones the columns scroll sideways and the next one always shows its edge.
+- **Task panel:** floats in from the right over 320ms, and does not move with reduced motion. Its facts are rows of label and value. Status is a menu too, so nobody has to drag.
 - **Account screens** (log in, reset, your account) are one narrow column. Changing a password or deleting an account uses an outlined button, and asks for the current password.
 - **Messages** appear at the bottom in ink for five seconds and are read out by screen readers.
 
@@ -177,11 +173,11 @@ Same palette, type and copy rules as the landing page, with less drama: no grain
 - Gradient text, glassmorphism, identical card grids, big-number hero metric, emoji bullets, Inter as body.
 - Fake terminal windows, floating 3D shapes, stock photos of people pointing at screens.
 - A second accent. If something needs emphasis, use size or space.
-- Drifting into generic tech blue: neutrals stay below 0.04 chroma.
+- Drifting into generic tech blue: neutrals stay below 0.03 chroma.
 
 ## References
 
-- The scene above is the main reference. The founder supplied no logo, sites or images.
-- Rain light on slate roofs, bicycle reflectors, right-angled transit route lines.
-- `design-preview.html`, option 2.
+- Mobbin, looked at on Dec 27, 2026, for structure only. Nothing was copied. Plane: a light frame around a white working panel, outlined cards, small icon chips. OpenAI Platform and Vercel: a quiet sidebar where only the current place stands out. Mobbin and Shopify's landing pages: a bold sans headline, then the product itself, large, on a tinted stand.
+- The scene above still sets the mood of the photographs.
+- Bicycle reflectors and right-angled transit route lines, for the red line.
 - DevCollab project brief, Dec 26, 2026.

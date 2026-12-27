@@ -1,5 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
-  <rect width="32" height="32" fill="oklch(0.27 0.035 245)"/>
-  <path d="M10 10h6v12h6" fill="none" stroke="oklch(0.88 0.022 235)" stroke-width="2.5"/>
-  <path d="M5 6h8v8H5zM19 18h8v8h-8z" fill="oklch(0.88 0.022 235)"/>
+  <rect width="32" height="32" rx="8" fill="oklch(0.235 0.028 245)"/>
+  <path d="M10 11h6v10h6" fill="none" stroke="oklch(0.62 0.21 27)" stroke-width="2.5"/>
+  <rect x="5" y="7" width="8" height="8" rx="2.5" fill="oklch(0.995 0.002 240)"/>
+  <rect x="19" y="17" width="8" height="8" rx="2.5" fill="oklch(0.995 0.002 240)"/>
 </svg>

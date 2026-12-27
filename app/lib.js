@@ -13,6 +13,19 @@ export function h(tag, props = {}, ...kids) {
   return el;
 }
 
+/** Line icons, drawn on a 16 by 16 grid. Decoration only: the words beside them carry the meaning. */
+const ICONS = {
+  projects: 'M2.5 2.5H7v11H2.5zM9.5 2.5h4V9h-4z', people: 'M6 7.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM1.5 13.5c0-2.5 2-4 4.5-4s4.5 1.5 4.5 4M11 3a2.3 2.3 0 0 1 0 4.4M12.2 9.8c1.5.6 2.3 1.9 2.3 3.7',
+  settings: 'M2 5h6.2M11.8 5H14M2 11h2.2M7.8 11H14M10 3.2a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6zM6 9.2a1.8 1.8 0 1 0 0 3.6 1.8 1.8 0 0 0 0-3.6z', history: 'M8 14A6 6 0 1 0 8 2a6 6 0 0 0 0 12zM8 4.8V8l2.2 1.5',
+  access: 'M3.5 7h9v6.5h-9zM5.5 7V5a2.5 2.5 0 0 1 5 0v2', plus: 'M8 3v10M3 8h10', date: 'M2.5 3.5h11v10h-11zM2.5 6.5h11M5.5 2v3M10.5 2v3', comment: 'M2.5 3h11v8H7l-3 2.5V11H2.5z', priority: 'M3.5 13v-3M8 13V7M12.5 13V3.5',
+  pull: 'M4 5.5v5M4 5.5A1.75 1.75 0 1 0 4 2a1.75 1.75 0 0 0 0 3.5zM4 14a1.75 1.75 0 1 0 0-3.5A1.75 1.75 0 0 0 4 14zM12 14a1.75 1.75 0 1 0 0-3.5 1.75 1.75 0 0 0 0 3.5zM12 10.5v-4a2 2 0 0 0-2-2H7.8M9.5 2.5l-2 2 2 2'
+};
+export function icon(name) {
+  const NS = 'http://www.w3.org/2000/svg', svg = document.createElementNS(NS, 'svg'), path = document.createElementNS(NS, 'path');
+  svg.setAttribute('viewBox', '0 0 16 16'); svg.setAttribute('class', 'icon'); svg.setAttribute('aria-hidden', 'true');
+  path.setAttribute('d', ICONS[name]); svg.append(path); return svg;
+}
+
 export class ApiError extends Error { constructor(status, message) { super(message); this.status = status; } }
 export async function api(method, path, body) {
   let res;
@@ -66,4 +79,6 @@ export const when = ms => h('time', { datetime: new Date(ms).toISOString(), titl
 const day = d => { const [y, m, n] = d.split('-').map(Number); return new Date(y, m - 1, n); };
 export const showDate = d => day(d).toLocaleDateString('en', { day: 'numeric', month: 'short', ...(day(d).getFullYear() !== new Date().getFullYear() && { year: 'numeric' }) });
 export const isLate = d => { const t = new Date(); t.setHours(0, 0, 0, 0); return !!d && day(d) < t; };
+/** Someone's initials in a small tile. The name is always written nearby, so it is hidden from screen readers. */
+export const tile = (name, cls = '') => h('span', { class: `mono tile ${cls}`.trim(), 'aria-hidden': 'true' }, initials(name));
 export const initials = n => { const w = n.trim().split(/\s+/); return ((w[0]?.[0] ?? '') + (w.length > 1 ? w.at(-1)[0] : '')).toUpperCase(); };
