@@ -104,6 +104,15 @@ input[type=checkbox] { width: 1.25rem; height: 1.25rem; margin: 0; accent-color:
 #status { position: fixed; left: 50%; bottom: 1.5rem; translate: -50% 0; z-index: 40; width: max-content; max-width: calc(100vw - 2rem); padding: 0.75rem 1.25rem; border-radius: 2px; background: var(--ink); color: var(--surface); visibility: hidden; }
 #status.on { visibility: visible; }
 
+.copy { display: flex; flex-wrap: wrap; align-items: end; gap: 0.75rem; width: 100%; }
+.copy .field { flex: 1 1 12rem; min-width: 0; }
+.gap { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 1.25rem; }
+.made + .check { margin-top: 1rem; }
+.made ol { margin: 0; padding-left: 1.25rem; display: grid; gap: 0.375rem; }
+.strong-line { margin-top: 1rem; font-weight: 600; }
+.code { display: grid; gap: 0.75rem; }
+.code[hidden] { display: none; }
+
 /* Lists */
 .roomy .list { background: var(--paper); border-radius: 2px; padding-inline: 1.25rem; }
 .list li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.5rem; padding-block: 0.875rem; }

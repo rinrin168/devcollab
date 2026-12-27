@@ -1,5 +1,5 @@
 import { h, api, say, field, form, input, select, when, showDate, isLate, initials } from './lib.js';
-import { go, sure, sentence } from './app.js';
+import { go, sure, sentence, copyable } from './app.js';
 
 const PRIORITIES = [['low', 'Low'], ['normal', 'Normal'], ['high', 'High'], ['urgent', 'Urgent']];
 
@@ -20,6 +20,7 @@ export function boardView({ project, base, ws }) {
       h('div', { class: 'meta' },
         ['high', 'urgent'].includes(t.priority) && h('span', { class: 'tag' }, t.priority === 'urgent' ? 'Urgent' : 'High'),
         t.dueDate && h('span', { class: late ? 'strong' : null }, late ? `Overdue, ${showDate(t.dueDate)}` : `Due ${showDate(t.dueDate)}`),
+        t.pr && h('span', {}, `Pull request ${t.pr.number} ${t.pr.state}`),
         t.comments > 0 && h('span', {}, `${t.comments} ${t.comments === 1 ? 'comment' : 'comments'}`),
         who && h('span', { class: 'mono who tile', title: who.name }, h('span', { 'aria-hidden': 'true' }, initials(who.name)), h('span', { class: 'sr' }, `Assigned to ${who.name}`))));
     if (state.can.edit) {
@@ -107,7 +108,15 @@ export function boardView({ project, base, ws }) {
     controls.dueDate = input('due', { type: 'date', value: data.task.dueDate ?? '', disabled: !edit, onchange: save('dueDate', c => c.value || null) });
     controls.description = h('textarea', { name: 'description', rows: 5, maxlength: 20000, readonly: !edit, value: data.task.description, placeholder: edit ? 'What needs doing, and how you will know it is done' : 'No description', onchange: save('description') });
 
-    const comments = h('ul', { class: 'comments' }), past = h('ul', { class: 'list history' });
+    const comments = h('ul', { class: 'comments' }), past = h('ul', { class: 'list history' }), code = h('div', { class: 'code' });
+    const KIND = { pr: 'Pull request', branch: 'Branch', commit: 'Commit' }, branchName = title => `${state.key}-${num}-${title.normalize('NFD').toLowerCase().replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40).replace(/-$/, '')}`.replace(/-$/, '').toLowerCase();
+    const linkRow = l => h('li', {}, h('div', { class: 'grow' }, l.url ? h('a', { href: l.url, target: '_blank', rel: 'noreferrer' }, l.title) : l.title,
+      h('div', { class: 'quiet mono' }, [KIND[l.kind], l.kind === 'pr' && l.ref, l.kind === 'commit' && l.ref.slice(0, 7), l.author && `by ${l.author}`].filter(Boolean).join(' '))), l.state && h('span', { class: 'tag' }, l.state[0].toUpperCase() + l.state.slice(1)));
+    const drawCode = () => {
+      code.hidden = !state.github && !data.links.length;
+      code.replaceChildren(h('h2', {}, 'Code'), data.links.length ? h('ul', { class: 'list' }, data.links.map(linkRow)) : h('p', { class: 'quiet' }, `Nothing linked yet. Use ${state.key}-${num} in a branch, commit or pull request.`),
+        ...(state.github && edit && !data.links.length ? [copyable('Branch name', branchName(data.task.title))] : []));
+    };
     const writer = state.can.comment && form({ action: 'Add comment', quiet: true, onsave: async f => { await api('POST', `/tasks/${t.id}/comments`, { body: f.body.value }); f.body.value = ''; await mine.reload(); } }, field('Comment', h('textarea', { name: 'body', rows: 3, maxlength: 5000 })));
     const comment = c => {
       const li = h('li', {}), body = h('p', { class: 'body' }, c.body);
@@ -121,6 +130,7 @@ export function boardView({ project, base, ws }) {
     };
     const fill = () => {
       if (!comments.querySelector('[data-editing]')) comments.replaceChildren(...(data.comments.length ? data.comments.map(comment) : [h('li', { class: 'quiet' }, 'No comments yet.')]));
+      if (!code.contains(document.activeElement)) drawCode();
       past.replaceChildren(...data.activity.map(a => sentence(a, base, true)));
     };
     let asked = 0;
@@ -144,6 +154,7 @@ export function boardView({ project, base, ws }) {
         controls.title,
         h('div', { class: 'facts' }, field('Status', controls.columnId), field('Assignee', controls.assigneeId), field('Priority', controls.priority), field('Due date', controls.dueDate)),
         field('Description', controls.description),
+        code,
         h('h2', {}, 'Comments'), comments, writer,
         h('h2', {}, 'History'), past,
         data.canDelete && h('div', { class: 'end-row' }, sure('Delete task', async () => { await api('DELETE', `/tasks/${t.id}`); say(`${state.key}-${num} deleted.`); go(base, { replace: true }); await refresh(); }))));

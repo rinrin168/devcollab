@@ -72,6 +72,16 @@ CREATE TABLE invites (
 const LATER = [
   `CREATE TABLE resets (
     token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL
+  );`,
+  `CREATE TABLE github (
+    project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE, hook TEXT NOT NULL UNIQUE, secret TEXT NOT NULL,
+    move_on_merge INTEGER NOT NULL DEFAULT 1, repo TEXT, last_at INTEGER
+  );
+  CREATE TABLE links (
+    id INTEGER PRIMARY KEY, task_id TEXT NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL CHECK (kind IN ('branch','commit','pr')), repo TEXT NOT NULL, ref TEXT NOT NULL,
+    title TEXT NOT NULL, url TEXT, state TEXT, author TEXT, at INTEGER NOT NULL,
+    UNIQUE (task_id, kind, repo, ref)
   );`
 ];
 

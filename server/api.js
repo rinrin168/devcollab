@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import { can, canComment, ROLES } from './permissions.js';
 import { newToken, hashToken, hashPassword, checkPassword, createReset, limiter } from './auth.js';
 
+import { applyEvent, readPayload, signedBy } from './github.js';
+
 export class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
 const fail = (status, message) => { throw new HttpError(status, message); };
 const DAY = 86400000, SESSION = 30 * DAY, INVITE = 7 * DAY;
@@ -331,12 +333,13 @@ export function createApi(db, { notify = () => {}, perAddress = 60, mail = null 
     return { status: 201, json: { id: p.id, name, key } };
   });
   on('GET', '/projects/:pid', ({ user, params }) => {
-    const { p, role, comment } = project(user, params.pid);
+    const { p, role, comment } = project(user, params.pid), code = seesCode(role), prs = {};
+    if (code) for (const l of db.all(`SELECT l.task_id, l.ref, l.state FROM links l JOIN tasks t ON t.id = l.task_id WHERE t.project_id = ? AND l.kind = 'pr' ORDER BY l.at`, p.id)) prs[l.task_id] = { number: l.ref, state: l.state };
     const tasks = db.all(`SELECT t.*, (SELECT COUNT(*) FROM comments c WHERE c.task_id = t.id) AS comments FROM tasks t WHERE t.project_id = ? ORDER BY t.position`, p.id);
     return { json: {
       id: p.id, name: p.name, key: p.key, workspace: { id: p.workspace_id, name: db.get('SELECT name FROM workspaces WHERE id = ?', p.workspace_id).name },
       columns: db.all('SELECT id, name, is_done AS isDone FROM columns WHERE project_id = ? ORDER BY position', p.id),
-      tasks: tasks.map(taskOut), people: assignable(p),
+      tasks: tasks.map(t => ({ ...taskOut(t), pr: prs[t.id] ?? null })), people: assignable(p), github: code && !!connection(p),
       can: { edit: can(role, 'task.edit'), comment, settings: can(role, 'project.settings'), share: can(role, 'project.share') }
     } };
   });
@@ -352,9 +355,9 @@ export function createApi(db, { notify = () => {}, perAddress = 60, mail = null 
     return { json: {} };
   });
   on('GET', '/projects/:pid/activity', ({ user, params, query }) => {
-    const { p } = project(user, params.pid), before = Number(query.get('before')) || Number.MAX_SAFE_INTEGER;
+    const { p, role } = project(user, params.pid), before = Number(query.get('before')) || Number.MAX_SAFE_INTEGER;
     const rows = db.all(`SELECT a.*, u.name AS actor, t.num FROM activity a LEFT JOIN users u ON u.id = a.actor_id LEFT JOIN tasks t ON t.id = a.task_id
-      WHERE a.project_id = ? AND a.id < ? ORDER BY a.id DESC LIMIT 51`, p.id, before);
+      WHERE a.project_id = ? AND a.id < ? AND (? OR a.type NOT LIKE 'pr.%') ORDER BY a.id DESC LIMIT 51`, p.id, before, seesCode(role) ? 1 : 0);
     return { json: { items: readActivity(rows.slice(0, 50)), more: rows.length > 50 } };
   });
   on('GET', '/projects/:pid/access', ({ user, params }) => {
@@ -371,6 +374,31 @@ export function createApi(db, { notify = () => {}, perAddress = 60, mail = null 
       if (body.access) db.run('INSERT INTO project_access VALUES (?,?,?) ON CONFLICT DO UPDATE SET can_comment = excluded.can_comment', p.id, params.uid, body.canComment ? 1 : 0);
       else { db.run('DELETE FROM project_access WHERE project_id = ? AND user_id = ?', p.id, params.uid); unassign(user, params.uid, [p]); }
     });
+    return { json: {}, changed: [p.id] };
+  });
+
+  // ---------- GitHub ----------
+  // Guests are often clients, so they never see anything about the code
+  const seesCode = role => role !== 'guest';
+  const linkOut = l => ({ kind: l.kind, repo: l.repo, ref: l.ref, title: l.title, url: l.url, state: l.state, author: l.author, at: l.at });
+  const connection = p => db.get('SELECT * FROM github WHERE project_id = ?', p.id);
+  on('GET', '/projects/:pid/github', ({ user, params }) => {
+    const { p } = project(user, params.pid, 'project.settings'), g = connection(p);
+    return { json: g ? { connected: true, repo: g.repo, lastAt: g.last_at, moveOnMerge: !!g.move_on_merge, path: `/api/hooks/github/${g.hook}` } : { connected: false } };
+  });
+  on('POST', '/projects/:pid/github', ({ user, params }) => {   // connects, or replaces the secret of a connected project
+    const { p } = project(user, params.pid, 'project.settings'), secret = newToken();
+    db.run('INSERT INTO github (project_id, hook, secret) VALUES (?,?,?) ON CONFLICT (project_id) DO UPDATE SET secret = excluded.secret', p.id, newToken(), secret);
+    return { status: 201, json: { path: `/api/hooks/github/${connection(p).hook}`, secret }, changed: [p.id] };
+  });
+  on('PATCH', '/projects/:pid/github', ({ user, params, body }) => {
+    const { p } = project(user, params.pid, 'project.settings');
+    db.run('UPDATE github SET move_on_merge = ? WHERE project_id = ?', body.moveOnMerge ? 1 : 0, p.id);
+    return { json: {} };
+  });
+  on('DELETE', '/projects/:pid/github', ({ user, params }) => {
+    const { p } = project(user, params.pid, 'project.settings');
+    db.run('DELETE FROM github WHERE project_id = ?', p.id);
     return { json: {}, changed: [p.id] };
   });
 
@@ -397,10 +425,11 @@ export function createApi(db, { notify = () => {}, perAddress = 60, mail = null 
   on('GET', '/tasks/:tid', ({ user, params }) => {
     const { t, role } = task(user, params.tid);
     const comments = db.all(`SELECT c.*, u.name AS author FROM comments c LEFT JOIN users u ON u.id = c.author_id WHERE c.task_id = ? ORDER BY c.created_at, c.rowid`, t.id);
-    const activity = db.all('SELECT a.*, u.name AS actor FROM activity a LEFT JOIN users u ON u.id = a.actor_id WHERE a.task_id = ? ORDER BY a.id DESC LIMIT 100', t.id);
+    const activity = db.all('SELECT a.*, u.name AS actor FROM activity a LEFT JOIN users u ON u.id = a.actor_id WHERE a.task_id = ? AND (? OR a.type NOT LIKE \'pr.%\') ORDER BY a.id DESC LIMIT 100', t.id, seesCode(role) ? 1 : 0);
+    const links = seesCode(role) ? db.all(`SELECT * FROM links WHERE task_id = ? ORDER BY CASE kind WHEN 'pr' THEN 0 WHEN 'branch' THEN 1 ELSE 2 END, at DESC LIMIT 50`, t.id) : [];
     return { json: { task: taskOut({ ...t, comments: comments.length }), author: nameOf(t.created_by), canDelete: can(role, 'task.deleteAny') || (can(role, 'task.edit') && t.created_by === user.id),
       comments: comments.map(c => ({ id: c.id, body: c.body, author: c.author ?? 'Someone who left', at: c.created_at, edited: !!c.edited_at, mine: c.author_id === user.id, canDelete: c.author_id === user.id || can(role, 'comment.deleteAny') })),
-      activity: readActivity(activity) } };
+      activity: readActivity(activity), links: links.map(linkOut) } };
   });
   on('PATCH', '/tasks/:tid', ({ user, params, body }) => {
     const { t, p } = task(user, params.tid, 'task.edit'), set = {}, events = [];
@@ -465,6 +494,15 @@ export function createApi(db, { notify = () => {}, perAddress = 60, mail = null 
 
   return {
     mayOpen,
+    /** A message from GitHub. The secret signs every one, so nobody else can send them. */
+    hook: id => db.get('SELECT * FROM github WHERE hook = ?', id),
+    github({ hook, headers, raw }) {
+      if (!signedBy(hook.secret, raw, headers['x-hub-signature-256'])) fail(401, 'The signature does not match. Check the secret in the webhook settings.');
+      let body; try { body = readPayload(raw, headers['content-type']); } catch { fail(400, 'That message could not be read.'); }
+      const p = db.get('SELECT * FROM projects WHERE id = ?', hook.project_id);
+      const changed = db.tx(() => applyEvent(db, { p, hook, event: headers['x-github-event'], body, log, now }));
+      if (changed) notify(p.id);
+    },
     userFor(token) {
       const hash = hashToken(token ?? '');
       const row = token && db.get('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?', hash, now());

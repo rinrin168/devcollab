@@ -163,6 +163,7 @@ Same palette, type and copy rules as the landing page, with less drama: no grain
 - **Red** marks the one main action on a screen. It is never used for errors, overdue dates or deleting. Those are said in words, in ink, at weight 600.
 - **Buttons:** one filled red button per screen. Everything else is outlined in ink or an underlined text button. Deleting asks for a second click, or for the name to be typed when it takes more than one task with it.
 - **Board:** columns are `bg` panels that fill the height of the screen. Each has its name, a count, and an ink ring that fills up from To do to Done. Cards are `paper`, 2px corners, no shadow, with an outline on hover. An empty column says what it is for.
+- **Linked code** is said in words on cards ("Pull request 12 merged") and listed under Code in the task. Pull requests come first, then branches, then commits.
 - **Initials** sit in square ink tiles. High and urgent priority are outlined words. On phones the columns scroll sideways and the next one always shows its edge.
 - **Task panel:** slides in from the right over 320ms, and does not move with reduced motion. Status is also a menu, so nobody has to drag.
 - **Ticket numbers** are the only place the mono face appears, apart from initials and short codes.

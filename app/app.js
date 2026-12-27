@@ -239,7 +239,9 @@ export function sentence(a, base, short = false) {
     'task.assignee': () => a.to ? (a.from ? ['passed ', ref, ` from ${a.from} to ${a.to}`] : ['gave ', ref, ` to ${a.to}`]) : ['took ', ref, ` off ${a.from}`],
     'task.due': () => a.to ? ['set ', ref, ` due ${showDate(a.to)}`, a.from && `, was ${showDate(a.from)}`] : ['cleared the due date on ', ref],
     'task.priority': () => ['set ', ref, ` to ${PRIORITY[a.to].toLowerCase()} priority`], 'task.renamed': () => ['renamed ', short ? ref : h('span', { class: 'mono' }, a.ref), ` from ${a.from} to ${a.to}`],
-    'task.described': () => ['edited the description of ', ref], 'task.deleted': () => ['deleted ', ref], 'comment.added': () => ['commented on ', ref]
+    'task.described': () => ['edited the description of ', ref], 'task.deleted': () => ['deleted ', ref], 'comment.added': () => ['commented on ', ref],
+    'pr.opened': () => [`opened pull request ${a.pr} for `, ref], 'pr.reopened': () => [`reopened pull request ${a.pr} for `, ref],
+    'pr.merged': () => [`merged pull request ${a.pr} for `, ref], 'pr.closed': () => [`closed pull request ${a.pr} for `, ref, ' without merging']
   }[a.type]?.() ?? ['changed ', ref];
   return h('li', {}, h('span', { class: 'grow' }, h('strong', {}, a.actor), ' ', parts), when(a.at));
 }
@@ -266,8 +268,35 @@ async function accessView({ project }) {
     return h('li', {}, h('div', { class: 'grow' }, h('strong', {}, p.name), h('div', { class: 'quiet' }, ROLE[p.role][0])), box('access', 'Can open', p.always), p.role === 'guest' && box('canComment', 'Can comment', !p.access));
   }))) };
 }
-function projectSettingsView({ project, base }) {
-  return { cls: 'narrow', el: h('div', {}, form({ action: 'Save name', onsave: async f => { await api('PATCH', `/projects/${project.id}`, { name: f.elements.name.value }); say('Name saved.'); reload(); } }, field('Project name', input('name', { value: project.name, maxlength: 80 }))),
+/** A read-only value with a button that copies it. */
+export function copyable(label, value, hint) {
+  const box = input('copy', { value, readonly: true, onfocus: e => e.target.select() });
+  return h('div', { class: 'copy' }, field(label, box, hint), h('button', { type: 'button', class: 'btn plain', 'aria-label': `Copy ${label.toLowerCase()}`, onclick: async () => { try { await navigator.clipboard.writeText(value); say(`${label} copied.`); } catch { box.focus(); say('Press Ctrl+C to copy it.'); } } }, 'Copy'));
+}
+async function githubSection(project) {
+  const url = `/projects/${project.id}/github`, box = h('section', {}), local = /^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+  async function draw(secret) {
+    const g = await api('GET', url), act = f => async () => { try { await f(); } catch (e) { say(e.message); } };
+    const connect = () => api('POST', url).then(r => draw(r.secret));
+    const how = h('p', {}, `Put a ticket number like ${project.key}-12 in a branch name, commit message or pull request title. It then shows up on that task. Guests never see it.`);
+    if (!g.connected) return box.replaceChildren(h('h2', {}, 'GitHub'), how, h('div', { class: 'row gap' }, h('button', { type: 'button', class: 'btn plain', onclick: act(connect) }, 'Connect GitHub')));
+    const steps = secret && h('div', { class: 'made' },
+      h('p', {}, 'Finish on GitHub. You need admin rights on the repository, and you will not see the secret again.'),
+      local && h('p', { class: 'error' }, 'GitHub cannot reach DevCollab at this address. Do this from your public address instead.'),
+      h('ol', {}, h('li', {}, 'Open the repository, then Settings, Webhooks, Add webhook.'), h('li', {}, 'Paste the address and the secret below.'), h('li', {}, 'Set Content type to application/json.'), h('li', {}, 'Choose "Let me select individual events", then tick Pushes and Pull requests only.'), h('li', {}, 'Press Add webhook, then come back here and check.')),
+      copyable('Payload URL', location.origin + g.path), copyable('Secret', secret));
+    const move = h('input', { type: 'checkbox', checked: g.moveOnMerge, onchange: async e => { try { await api('PATCH', url, { moveOnMerge: e.target.checked }); say('Saved.'); } catch (x) { e.target.checked = !e.target.checked; say(x.message); } } });
+    box.replaceChildren(...[h('h2', {}, 'GitHub'), how,
+      h('p', { class: 'strong-line' }, g.lastAt ? [`Connected to ${g.repo}. Last message `, when(g.lastAt), '.'] : 'Waiting for the first message from GitHub.'),
+      steps, h('label', { class: 'check' }, move, 'Move a task to Done when its last open pull request is merged'),
+      h('div', { class: 'row gap' }, h('button', { type: 'button', class: 'btn plain', onclick: act(async () => { await draw(secret); say('Checked.'); }) }, 'Check again'),
+        sure(secret ? 'Make another secret' : 'Make a new secret', connect), sure('Disconnect', async () => { await api('DELETE', url); await draw(); say('GitHub disconnected. Links already made stay.'); }))].filter(Boolean));
+  }
+  await draw(); return box;
+}
+async function projectSettingsView({ project, base }) {
+  const github = await githubSection(project);
+  return { cls: 'narrow', el: h('div', {}, form({ action: 'Save name', onsave: async f => { await api('PATCH', `/projects/${project.id}`, { name: f.elements.name.value }); say('Name saved.'); reload(); } }, field('Project name', input('name', { value: project.name, maxlength: 80 }))), github,
     danger('Delete this project', 'Its tasks, comments and history go too. This cannot be undone.', project.name, async name => { await api('DELETE', `/projects/${project.id}`, { name }); say('Project deleted.'); go(base.split('/p/')[0]); })) };
 }
 

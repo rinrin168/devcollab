@@ -10,8 +10,8 @@ import { mailer } from '../server/mail.js';
 import { openDb } from '../server/db.js';
 import { publicAddress } from '../server/settings.js';
 
-const sent = []; let app, base, broken = false;
-const mail = { send: async m => { if (broken) throw new Error('down'); sent.push(m); } };
+const sent = []; let app, base;
+const mail = { send: async m => { if (m.to === 'fails@example.test') throw new Error('down'); sent.push(m); } };
 const start = async opts => { const a = createApp({ dbFile: ':memory:', perAddress: 1000, ...opts }); await new Promise(r => a.listen(0, '127.0.0.1', r)); return a; };
 before(async () => { app = await start({ mail }); base = `http://127.0.0.1:${app.address().port}`; });
 after(() => app.stop());
@@ -85,7 +85,7 @@ it('invite emails are limited, and a failure still gives a link', async () => {
   const o = await person('Ivy'), w = await o.is(201, 'POST', '/workspaces', { name: 'Line\nbreak' }), go = email => o.is(201, 'POST', `/workspaces/${w.id}/invites`, { email, role: 'member' });
   const got = []; for (let i = 0; i < 4; i++) got.push((await go('same@example.test')).emailed);
   assert.deepEqual(got, [true, true, true, false]);
-  broken = true; const failed = await go('other@example.test'); broken = false;
+  const failed = await go('fails@example.test');
   assert.equal(failed.emailed, false); assert.match(failed.path, /^\/invite\//);
 });
 it('email goes out in the form mail servers expect', async () => {
@@ -118,7 +118,7 @@ it('settings that would be unsafe are refused', () => {
 it('a database from the first version keeps its data', () => {
   const dir = mkdtempSync(join(tmpdir(), 'devcollab-')), file = join(dir, 'old.db');
   const now = openDb(file); now.run('INSERT INTO users VALUES (?,?,?,?,?)', 'u', 'a@x.test', 'A', 'x', 1); now.close();
-  const raw = new DatabaseSync(file); raw.exec('DROP TABLE resets; PRAGMA user_version = 1;'); raw.close();
+  const raw = new DatabaseSync(file); raw.exec('DROP TABLE resets; DROP TABLE links; DROP TABLE github; PRAGMA user_version = 1;'); raw.close();
   for (let i = 0; i < 2; i++) { const db = openDb(file); assert.equal(db.get('SELECT name FROM users').name, 'A'); assert.equal(db.get('SELECT COUNT(*) AS n FROM resets').n, 0); db.close(); }
   rmSync(dir, { recursive: true });
 });

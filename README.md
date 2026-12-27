@@ -36,6 +36,12 @@ Without email, invites are links you copy, and you can make a reset link by hand
 
 If you are sharing through ngrok, add your public address to the end of that command.
 
+## Link GitHub
+
+Owners and admins connect a repository under a project's Settings. DevCollab gives you an address and a secret to add as a webhook in the repository's own settings. It needs an address GitHub can reach, so do this while sharing or hosted, not on localhost.
+
+After that, a ticket number like `DC-142` links code to its task when it appears in a branch name, a commit message or a pull request title. When a task's last open pull request is merged, the task moves to Done. You can switch that off. Only new activity is linked, and guests never see any of it.
+
 ## Host it
 
 DevCollab runs on any host with Node.js 24 or newer and a disk that is kept between restarts. A free plan without a kept disk loses every account and task when it restarts.
@@ -50,7 +56,7 @@ DevCollab runs on any host with Node.js 24 or newer and a disk that is kept betw
 
 - `index.html`, `assets/`: the landing page
 - `app/`: the app's screens (`app.js` pages, `board.js` board and task panel, `lib.js` helpers, `app.css` styles)
-- `server/`: `server.js` web server, `share.js` sharing through ngrok, `api.js` every action, `permissions.js` who may do what, `auth.js` passwords, sessions and reset links, `mail.js` email, `settings.js` settings, `reset-link.js` reset links by hand, `db.js` tables
+- `server/`: `server.js` web server, `share.js` sharing through ngrok, `api.js` every action, `permissions.js` who may do what, `auth.js` passwords, sessions and reset links, `mail.js` email, `github.js` GitHub linking, `settings.js` settings, `reset-link.js` reset links by hand, `db.js` tables
 - `data/`: your database, made on first start. Back up this folder while DevCollab is stopped. Never share or publish it.
 - `design.md`: the design rules
 - `test/`: run with `npm test`
@@ -81,4 +87,4 @@ Set these as environment variables or in `.env`.
 
 ## Not built yet
 
-Changing the email on an account, handing a workspace to a new owner, GitHub linking, notifications, Markdown, labels, checklists, attachments, custom columns, search.
+Changing the email on an account, handing a workspace to a new owner, notifications, Markdown, labels, checklists, attachments, custom columns, search.

@@ -36,12 +36,16 @@ export function createApp({ dbFile, publicUrl, perAddress, proxied = 0, mail = n
   const cookie = req => /(?:^|;\s*)devcollab_session=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1];
   const sessionCookie = t => `${COOKIE}=${t ?? ''}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${t ? 30 * 86400 : 0}${secure ? '; Secure' : ''}`;
 
-  async function readBody(req) {
+  async function readRaw(req, max) {
     let size = 0; const parts = [];
-    for await (const c of req) { size += c.length; if (size > 100_000) throw new HttpError(413, 'That is too much to save at once.'); parts.push(c); }
-    if (!size) return {};
+    for await (const c of req) { size += c.length; if (size > max) throw new HttpError(413, 'That is too much to save at once.'); parts.push(c); }
+    return Buffer.concat(parts);
+  }
+  async function readBody(req) {
+    const raw = await readRaw(req, 100_000);
+    if (!raw.length) return {};
     if (!/^application\/json\b/.test(req.headers['content-type'] ?? '')) throw new HttpError(415, 'Send JSON.');
-    try { return JSON.parse(Buffer.concat(parts).toString('utf8')); } catch { throw new HttpError(400, 'That request could not be read.'); }
+    try { return JSON.parse(raw.toString('utf8')); } catch { throw new HttpError(400, 'That request could not be read.'); }
   }
 
   async function file(res, path, headers = {}) {
@@ -72,6 +76,14 @@ export function createApp({ dbFile, publicUrl, perAddress, proxied = 0, mail = n
         streams.add(s);
         res.on('close', () => { clearInterval(beat); streams.delete(s); });
         return;
+      }
+      const hooked = /^\/api\/hooks\/github\/([\w-]+)$/.exec(path);
+      if (hooked && req.method === 'POST') {
+        const hook = api.hook(hooked[1]);
+        if (!hook) throw new HttpError(404, 'Not found.');   // checked before reading, so strangers cannot send large messages
+        api.github({ hook, headers: req.headers, raw: await readRaw(req, 5_000_000) });
+        res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
+        return res.end('{}');
       }
       if (path.startsWith('/api/')) {
         // Browsers always send Origin on writes, so a page on another site cannot act as the user
