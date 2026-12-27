@@ -67,12 +67,14 @@ const refreshMe = async () => { me = await api('GET', '/me'); };
 
 function frame({ ws, tab, project }, ...content) {
   const link = (href, label) => h('a', { href, 'aria-current': tab === label ? 'page' : null }, label);
-  return h('div', { class: 'frame' },
+  return h('div', { class: ws ? 'frame roomy' : 'frame' },
     h('a', { class: 'skip', href: '#main', onclick: e => { e.preventDefault(); document.getElementById('main').focus(); } }, 'Skip to content'),
-    h('header', { class: 'top' },
+    h('header', { class: 'side' },
       h('a', { class: 'brand', href: me ? '/w' : '/' }, 'DevCollab'),
       ws && h('a', { class: 'ws', href: `/w/${ws.id}` }, ws.name),
-      ws && !project && h('nav', { 'aria-label': 'Workspace' }, link(`/w/${ws.id}`, 'Projects'), ws.can.people && link(`/w/${ws.id}/people`, 'People'), link(`/w/${ws.id}/settings`, 'Settings')),
+      ws && h('nav', { 'aria-label': 'Workspace' }, link(`/w/${ws.id}`, 'Projects'),
+        ws.projects.length > 0 && h('ul', { class: 'jump' }, ws.projects.map(p => h('li', {}, h('a', { href: `/w/${ws.id}/p/${p.id}`, 'aria-current': project?.id === p.id ? 'true' : null }, h('span', {}, p.name), h('span', { class: 'mono' }, p.key))))),
+        ws.can.people && link(`/w/${ws.id}/people`, 'People'), link(`/w/${ws.id}/settings`, 'Settings')),
       me && h('div', { class: 'me' }, h('a', { href: '/account', 'aria-label': `${me.user.name}, your account`, 'aria-current': tab === 'Account' ? 'page' : null }, me.user.name), h('button', { class: 'link', onclick: logout }, 'Log out'))),
     h('main', { id: 'main', tabindex: '-1' }, content));
 }
@@ -157,7 +159,7 @@ async function projectsView(wid) {
     field('Project name', input('name', { maxlength: 80, autofocus: first })), field('Short code, optional', input('key', { maxlength: 5, class: 'short' }), 'Goes in front of ticket numbers, like DC-142. Leave it empty and one is made from the name.'));
   return { title: ws.name, el: frame({ ws, tab: 'Projects' }, h('div', { class: 'page' }, h1(first && make ? 'Start with a project' : 'Projects'),
     first ? !make && h('p', {}, 'No project has been shared with you yet. Ask whoever invited you.')
-      : h('ul', { class: 'list' }, ws.projects.map(p => h('li', {}, h('a', { class: 'big', href: `/w/${wid}/p/${p.id}` }, p.name), h('span', { class: 'mono' }, p.key), h('span', { class: 'quiet' }, `${p.open} open, ${p.done} done`)))),
+      : h('ul', { class: 'list' }, ws.projects.map(p => h('li', {}, h('a', { class: 'big', href: `/w/${wid}/p/${p.id}` }, p.name), h('span', { class: 'mono' }, p.key), h('div', { class: 'progress' }, h('span', { class: 'quiet' }, p.open + p.done ? `${p.open} open, ${p.done} done` : 'No tasks yet'), p.open + p.done > 0 && h('progress', { max: p.open + p.done, value: p.done, 'aria-label': `${p.name}, tasks done` }))))),
     make && (first ? h('div', { class: 'narrow' }, make) : h('details', { class: 'narrow' }, h('summary', {}, 'Create another project'), make)))) };
 }
 async function settingsView(wid) {
@@ -222,8 +224,9 @@ async function inProject(wid, pid, tab, view) {
   const [ws, project] = await Promise.all([api('GET', `/workspaces/${wid}`), api('GET', `/projects/${pid}`)]), base = `/w/${wid}/p/${pid}`;
   if (project.workspace.id !== wid) { go(`/w/${project.workspace.id}/p/${pid}`, { replace: true }); return null; }
   const link = (label, href) => h('a', { href, 'aria-current': tab === label ? 'page' : null }, label);
-  const head = h('div', { class: 'phead' }, h1(project.name), h('nav', { 'aria-label': 'Project' }, link('Board', base), link('History', `${base}/history`), project.can.share && link('Access', `${base}/access`), project.can.settings && link('Settings', `${base}/settings`)));
-  const out = await view({ project, base, me: me.user });
+  const tabs = h('nav', { 'aria-label': 'Project' }, link('Board', base), link('History', `${base}/history`), project.can.share && link('Access', `${base}/access`), project.can.settings && link('Settings', `${base}/settings`));
+  const out = await view({ project, base, ws, me: me.user });
+  const head = h('div', { class: 'phead' }, h('div', { class: 'title-row' }, h1(project.name), out.actions), tabs);
   return { title: tab === 'Board' ? project.name : `${tab}, ${project.name}`, ...out, el: frame({ ws, project }, h('div', { class: `page ${out.cls ?? 'mid'}` }, head, out.el)) };
 }
 const PRIORITY = { low: 'Low', normal: 'Normal', high: 'High', urgent: 'Urgent' };

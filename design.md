@@ -156,9 +156,14 @@ Page spine: hero, problem and origin story, how it works, proof by team type, st
 
 Same palette, type and copy rules as the landing page, with less drama: no grain, no scroll motion, no photographs.
 
+- **Layers:** the app sits on `surface`, columns and grouped fields on `bg`, and anything you read or type into on `paper`, `oklch(0.985 0.005 235)`. Depth comes from these three steps, never from shadows.
+- **Sidebar:** `ink`, 15.5rem, on screens over 900px. It holds the workspace, its projects, People, Settings and the account. The current place is filled with `surface`. On smaller screens it becomes a bar on top. Secondary text on `ink` uses `line`, at about 6:1.
+- **Outside a workspace** (log in, sign up, account) there is one `paper` panel, centred on `bg`.
+
 - **Red** marks the one main action on a screen. It is never used for errors, overdue dates or deleting. Those are said in words, in ink, at weight 600.
 - **Buttons:** one filled red button per screen. Everything else is outlined in ink or an underlined text button. Deleting asks for a second click, or for the name to be typed when it takes more than one task with it.
-- **Board:** columns sit straight on the background with no boxes. Cards are the surface colour, 2px corners, no shadow. On phones the columns scroll sideways and the next one always shows its edge.
+- **Board:** columns are `bg` panels that fill the height of the screen. Each has its name, a count, and an ink ring that fills up from To do to Done. Cards are `paper`, 2px corners, no shadow, with an outline on hover. An empty column says what it is for.
+- **Initials** sit in square ink tiles. High and urgent priority are outlined words. On phones the columns scroll sideways and the next one always shows its edge.
 - **Task panel:** slides in from the right over 320ms, and does not move with reduced motion. Status is also a menu, so nobody has to drag.
 - **Ticket numbers** are the only place the mono face appears, apart from initials and short codes.
 - **Account screens** (log in, reset, your account) are one narrow column. Changing a password or deleting an account uses an outlined button, and asks for the current password.

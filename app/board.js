@@ -3,10 +3,12 @@ import { go, sure, sentence } from './app.js';
 
 const PRIORITIES = [['low', 'Low'], ['normal', 'Normal'], ['high', 'High'], ['urgent', 'Urgent']];
 
-export function boardView({ project, base }) {
+export function boardView({ project, base, ws }) {
   const status = document.getElementById('status');
   let state = project, dragging = null, stale = false, sheet = null, gone = false;
   const P = `/projects/${project.id}`, shells = new Map(), board = h('div', { class: 'board', role: 'list', 'aria-label': 'Board' });
+  const sum = h('p', { class: 'quiet' }), team = h('ul', { class: 'team', 'aria-label': 'People who can take tasks' });
+  const tile = p => [h('span', { 'aria-hidden': 'true' }, initials(p.name)), h('span', { class: 'sr' }, p.name)];
 
   // ---------- cards ----------
   const done = t => state.columns.find(c => c.id === t.columnId)?.isDone;
@@ -16,10 +18,10 @@ export function boardView({ project, base }) {
       h('span', { class: 'mono' }, `${state.key}-${t.num}`),
       h('a', { href: `${base}?task=${t.num}`, draggable: 'false' }, t.title),
       h('div', { class: 'meta' },
-        ['high', 'urgent'].includes(t.priority) && h('span', { class: 'strong' }, t.priority === 'urgent' ? 'Urgent' : 'High'),
+        ['high', 'urgent'].includes(t.priority) && h('span', { class: 'tag' }, t.priority === 'urgent' ? 'Urgent' : 'High'),
         t.dueDate && h('span', { class: late ? 'strong' : null }, late ? `Overdue, ${showDate(t.dueDate)}` : `Due ${showDate(t.dueDate)}`),
         t.comments > 0 && h('span', {}, `${t.comments} ${t.comments === 1 ? 'comment' : 'comments'}`),
-        who && h('span', { class: 'mono who', title: who.name }, h('span', { 'aria-hidden': 'true' }, initials(who.name)), h('span', { class: 'sr' }, `Assigned to ${who.name}`))));
+        who && h('span', { class: 'mono who tile', title: who.name }, h('span', { 'aria-hidden': 'true' }, initials(who.name)), h('span', { class: 'sr' }, `Assigned to ${who.name}`))));
     if (state.can.edit) {
       li.addEventListener('dragstart', e => { dragging = t.id; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', `${state.key}-${t.num}`); requestAnimationFrame(() => li.classList.add('lifted')); });
       li.addEventListener('dragend', () => { dragging = null; li.classList.remove('lifted'); clearMarks(); if (stale) refresh(); });
@@ -29,9 +31,16 @@ export function boardView({ project, base }) {
   const clearMarks = () => board.querySelectorAll('.before, .end').forEach(x => x.classList.remove('before', 'end'));
   const slot = (list, y) => [...list.children].find(li => li.dataset.id !== dragging && y < li.getBoundingClientRect().top + li.offsetHeight / 2);
 
-  function shell(c) {
-    const count = h('span', { class: 'quiet' }), list = h('ul', { class: 'cards', 'aria-label': c.name });
-    const col = h('section', { class: 'col', role: 'listitem' }, h('h2', {}, c.name, ' ', count), list);
+  /** What an empty column is for, so a new board explains itself. */
+  function hint(c, i) {
+    if (!state.can.edit) return 'Nothing here yet.';
+    if (c.isDone) return 'Finished tasks collect here.';
+    if (i === 0) return state.tasks.length ? 'Nothing waiting.' : 'Write your first task below, then press Enter.';
+    return i === 1 ? 'Drag a task here when someone starts it.' : 'Drag a task here when it is ready to be checked.';
+  }
+  function shell(c, i) {
+    const count = h('span', { class: 'mono count' }), list = h('ul', { class: 'cards', 'aria-label': c.name }), none = h('p', { class: 'none' });
+    const col = h('section', { class: 'col', role: 'listitem' }, h('h2', {}, h('span', { class: 'mark', 'data-step': c.isDone ? 3 : Math.min(i, 2) }), c.name, ' ', count), list, none);
     if (state.can.edit) {
       col.addEventListener('dragover', e => { if (!dragging) return; e.preventDefault(); clearMarks(); const s = slot(list, e.clientY); (s ?? list).classList.add(s ? 'before' : 'end'); });
       col.addEventListener('dragleave', e => { if (!col.contains(e.relatedTarget)) clearMarks(); });
@@ -43,15 +52,19 @@ export function boardView({ project, base }) {
         title.readOnly = false; title.focus();
       } }, title));
     }
-    return { col, list, count };
+    return { col, list, count, none };
   }
   function draw() {
     const focused = document.activeElement?.closest?.('.card')?.dataset.id;
-    for (const c of state.columns) {
-      if (!shells.has(c.id)) { shells.set(c.id, shell(c)); board.append(shells.get(c.id).col); }
+    for (const [i, c] of state.columns.entries()) {
+      if (!shells.has(c.id)) { shells.set(c.id, shell(c, i)); board.append(shells.get(c.id).col); }
       const s = shells.get(c.id), tasks = state.tasks.filter(t => t.columnId === c.id);
       s.count.textContent = tasks.length; s.list.replaceChildren(...tasks.map(card));
+      s.none.hidden = tasks.length > 0; s.none.textContent = hint(c, i);
     }
+    const open = state.tasks.filter(t => !done(t)), late = open.filter(t => isLate(t.dueDate)).length;
+    sum.textContent = state.tasks.length ? [`${open.length} open`, late && `${late} overdue`, `${state.tasks.length - open.length} done`].filter(Boolean).join(', ') : 'No tasks yet';
+    team.replaceChildren(...state.people.slice(0, 8).map(p => h('li', { class: 'mono tile', title: p.name }, tile(p))), ...(state.people.length > 8 ? [h('li', { class: 'mono tile' }, `+${state.people.length - 8}`)] : []));
     if (focused) board.querySelector(`[data-id="${focused}"] a`)?.focus({ preventScroll: true });
   }
   async function refresh() {
@@ -163,7 +176,9 @@ export function boardView({ project, base }) {
 
   draw();
   return {
-    cls: 'wide', el: board,
+    cls: 'wide', el: [h('div', { class: 'overview' }, sum, team), board],
+    actions: h('div', { class: 'actions' }, ws.can.manage && h('a', { class: 'btn plain', href: `/w/${ws.id}/people` }, 'Invite people'),
+      state.can.edit && h('button', { type: 'button', class: 'btn', onclick: () => { const box = board.querySelector('.add input'); box.scrollIntoView({ block: 'center', inline: 'nearest' }); box.focus(); } }, 'Add task')),
     update(query) {
       const num = Number(query.get('task')) || null;
       if (sheet && sheet.num !== num) closeTask();
