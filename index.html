@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DevCollab: a shared board for small dev teams</title>
-<meta name="description" content="A shared board for small dev teams, in early access. The board comes first, and GitHub linking follows.">
+<meta name="description" content="A shared board for small dev teams, in early access. Link GitHub branches, commits and pull requests to the tasks they belong to.">
 <link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
 <script>document.documentElement.classList.add('js')</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -209,18 +209,18 @@
       <div>
         <p class="eyebrow rise">Early access</p>
         <h1 class="rise" style="--i: 1">The ticket already knows about the pull request.</h1>
-        <p class="lede rise" style="--i: 2">DevCollab is a shared board for small dev teams, built so a task can show the branch and pull request behind it. The board comes first, and GitHub linking follows.</p>
+        <p class="lede rise" style="--i: 2">DevCollab is a shared board for small dev teams, where each task shows the branch, commits and pull request behind it. Merge the pull request, and the task moves to Done.</p>
         <div class="actions rise" style="--i: 3">
           <a class="btn" data-pull href="/signup">Start a workspace</a>
-          <a href="#how">See how linking will work</a>
+          <a href="#how">See how linking works</a>
         </div>
-        <p class="friction rise" style="--i: 4">The board works without a repository.</p>
+        <p class="friction rise" style="--i: 4">GitHub is optional. The board works without a repository.</p>
       </div>
 
       <!-- hero: Kanban board with GitHub PR linked. Built in code, final state in the markup. -->
       <div id="drift">
       <figure class="rise" style="--i: 3">
-      <div class="stage" id="stage" role="img" aria-label="Preview of GitHub linking. A board with two columns, In review and Done. Ticket DC-142 is linked by a red line to its merged pull request, and has moved to Done.">
+      <div class="stage" id="stage" role="img" aria-label="Example of GitHub linking. A board with two columns, In review and Done. Ticket DC-142 is linked by a red line to its merged pull request, and has moved to Done.">
         <div class="board">
           <div class="col" id="review">
             <h3>In review</h3>
@@ -234,11 +234,11 @@
         </div>
         <div class="pr" id="pr">
           <div class="pr-top"><strong>Pull request</strong><span id="state">Merged</span></div>
-          <p class="mono">fix/invite-expiry</p>
+          <p class="mono">fix/dc-142-invite-expiry</p>
         </div>
         <svg class="thread" aria-hidden="true"><path id="path" pathLength="1"/><circle id="dotA" r="4"/><circle id="dotB" r="4"/></svg>
       </div>
-      <figcaption class="caption">A <em>preview</em> of GitHub linking</figcaption>
+      <figcaption class="caption">Merged, so it is <em>done</em></figcaption>
       </figure>
       </div>
     </div>
@@ -264,7 +264,7 @@
         </div>
         <ol class="steps reveal">
           <li><h3>Plan the task</h3><p class="note">One <em>owner</em>, one date</p><p class="benefit">Each task has an assignee, a priority and a due date, so nobody starts the day asking what to pick up.</p></li>
-          <li><h3>Link the code</h3><p class="note">Coming <em>after</em> the board</p><p class="benefit">Attach a branch or pull request, and the task will say whether it is open or merged.</p></li>
+          <li><h3>Link the code</h3><p class="note">One <em>number</em> links it</p><p class="benefit">Connect a GitHub repository, then put the ticket number in a branch name, commit message or pull request title. The task shows it, and says whether a pull request is open or merged.</p></li>
           <li><h3>See where it stands</h3><p class="note">One <em>shared</em> activity history</p><p class="benefit">Status changes, new owners and moved dates land in one timeline. Read it over coffee and skip the status meeting.</p></li>
         </ol>
       </div>

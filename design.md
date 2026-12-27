@@ -122,8 +122,8 @@ Under `prefers-reduced-motion` the line is already drawn, the ticket is already 
 - Headlines short. Captions 3 to 5 words with one accented word.
 - Every claim is specific and checkable. No feature lists, no restated headings.
 - Banned words: seamless, supercharge, all-in-one, effortless, ship faster, 10x, luxury, premium, experience, journey, synergy.
-- **Launch honesty:** the brief puts GitHub integration after the core MVP, and real-time updates start with task and notification events only. The page may not describe either as live until it is.
-- **Status, confirmed by the founder on Dec 26, 2026:** GitHub linking will not be live at launch. The site is worded as early access: "The board comes first, and GitHub linking follows." The hero board is captioned as a preview. No dates are promised. When linking ships, change the hero eyebrow, lede, secondary link, hero caption, step 2 and the meta description.
+- **Launch honesty:** the page describes only what the app does today. GitHub linking and live board updates both work. Notifications, search and custom columns do not exist yet, so the page never mentions them.
+- **Status, confirmed by the founder on Dec 27, 2026:** GitHub linking is live and optional, and the page says so. The site keeps the "Early access" label. The example branch in the hero carries its ticket number, because that is how linking works.
 - **Proof honesty:** no invented customer numbers, logos or reviews. Reviews come from real people who agreed to be quoted. There are none yet, so the block was removed for launch. Add it back only with real quotes.
 
 ## Assets plan
@@ -148,7 +148,7 @@ Page spine: hero, problem and origin story, how it works, proof by team type, st
 
 - "Start a workspace" in the nav, the hero and the closing section, always with the same words.
 - One line under the hero button that lowers friction. It must be true, so confirm pricing and sign-up terms first.
-- One secondary link at most: "See how linking will work".
+- One secondary link at most: "See how linking works".
 - Footer with contact and repo links, written the same way everywhere. Details still needed from the founder.
 - "Start a workspace" opens `/signup`. "Log in" sits quietly beside it, and is hidden on phones, where the sign-up page links to it.
 
