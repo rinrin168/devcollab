@@ -7,6 +7,7 @@
   "scripts": {
     "start": "node server/server.js",
     "share": "node server/share.js",
+    "reset-link": "node server/reset-link.js",
     "test": "node --test"
   }
 }

@@ -18,6 +18,15 @@ export async function checkPassword(password, stored) {
   return ok && !!stored;
 }
 
+/** A one-time link for choosing a new password. Only its hash is kept. */
+export const RESET = 3600000;
+export function createReset(db, userId) {
+  const token = newToken();
+  db.run('DELETE FROM resets WHERE expires_at < ?', Date.now());
+  db.run('INSERT INTO resets VALUES (?,?,?)', hashToken(token), userId, Date.now() + RESET);
+  return token;
+}
+
 /** Counts failures per key inside a sliding window. */
 export function limiter(max, windowMs) {
   const hits = new Map();

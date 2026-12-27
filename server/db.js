@@ -68,11 +68,19 @@ CREATE TABLE invites (
 );
 `;
 
+/** Changes to databases made by earlier versions. Add to the end, never edit one that has shipped. */
+const LATER = [
+  `CREATE TABLE resets (
+    token_hash TEXT PRIMARY KEY, user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, expires_at INTEGER NOT NULL
+  );`
+];
+
 export function openDb(file) {
   if (file !== ':memory:') mkdirSync(dirname(file), { recursive: true });
   const raw = new DatabaseSync(file);
   raw.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 3000;');
-  if (raw.prepare('PRAGMA user_version').get().user_version === 0) raw.exec(`BEGIN; ${SCHEMA} PRAGMA user_version = 1; COMMIT;`);
+  const { user_version: at } = raw.prepare('PRAGMA user_version').get();
+  [SCHEMA, ...LATER].forEach((sql, i) => { if (i >= at) raw.exec(`BEGIN; ${sql} PRAGMA user_version = ${i + 1}; COMMIT;`); });
 
   const cache = new Map();
   const stmt = sql => cache.get(sql) ?? (cache.set(sql, raw.prepare(sql)), cache.get(sql));

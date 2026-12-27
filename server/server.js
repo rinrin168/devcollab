@@ -5,17 +5,19 @@ import { dirname, join, extname } from 'node:path';
 import { exec } from 'node:child_process';
 import { openDb } from './db.js';
 import { createApi, HttpError } from './api.js';
+import { mailFromEnv } from './mail.js';
+import { settings } from './settings.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.svg': 'image/svg+xml', '.jpg': 'image/jpeg' };
 const APP_CSP = "default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 const COOKIE = 'devcollab_session';
 
-export function createApp({ dbFile, publicUrl, perAddress, proxied = false } = {}) {
+export function createApp({ dbFile, publicUrl, perAddress, proxied = 0, mail = null } = {}) {
   const db = openDb(dbFile), streams = new Set();
   const secure = !!publicUrl?.startsWith('https:');
   const api = createApi(db, {
-    perAddress,
+    perAddress, mail,
     // Tell everyone looking at this project to fetch it again. Access is checked again here,
     // so someone who has just been removed hears nothing more.
     notify(pid) {
@@ -28,8 +30,9 @@ export function createApp({ dbFile, publicUrl, perAddress, proxied = false } = {
   });
 
   const hostOk = host => publicUrl ? host === new URL(publicUrl).host : /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host ?? '');
-  // Behind ngrok every connection comes from this computer. ngrok adds the visitor's own address last.
-  const visitor = req => (proxied && req.headers['x-forwarded-for']?.split(',').at(-1).trim()) || req.socket.remoteAddress;
+  // Behind ngrok or a host every connection comes from a proxy. Each one adds the address it saw to the end,
+  // so count back from there. Anything further left could be made up by the visitor.
+  const visitor = req => (proxied && req.headers['x-forwarded-for']?.split(',').at(-proxied)?.trim()) || req.socket.remoteAddress;
   const cookie = req => /(?:^|;\s*)devcollab_session=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1];
   const sessionCookie = t => `${COOKIE}=${t ?? ''}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${t ? 30 * 86400 : 0}${secure ? '; Secure' : ''}`;
 
@@ -53,9 +56,12 @@ export function createApp({ dbFile, publicUrl, perAddress, proxied = false } = {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'same-origin');
     res.setHeader('X-Frame-Options', 'DENY');
+    if (secure) res.setHeader('Strict-Transport-Security', 'max-age=31536000');
     try {
-      if (!hostOk(req.headers.host)) throw new HttpError(421, 'Unknown host.');
       const url = new URL(req.url, 'http://x'), path = url.pathname;
+      // Hosts ask this to see whether the app is alive, often without using the public name
+      if (path === '/healthz') { db.get('SELECT 1'); res.writeHead(200, { 'Content-Type': 'text/plain' }); return res.end('ok'); }
+      if (!hostOk(req.headers.host)) throw new HttpError(421, 'Unknown host.');
 
       if (path === '/api/events' && req.method === 'GET') {
         const token = cookie(req), { user } = api.userFor(token), pid = url.searchParams.get('project');
@@ -70,7 +76,7 @@ export function createApp({ dbFile, publicUrl, perAddress, proxied = false } = {
       if (path.startsWith('/api/')) {
         // Browsers always send Origin on writes, so a page on another site cannot act as the user
         if (req.method !== 'GET' && req.headers.origin && URL.parse(req.headers.origin)?.host !== req.headers.host) throw new HttpError(403, 'Request refused.');
-        const out = await api.handle({ method: req.method, path, query: url.searchParams, token: cookie(req), ip: visitor(req),
+        const out = await api.handle({ method: req.method, path, query: url.searchParams, token: cookie(req), ip: visitor(req), origin: publicUrl ? new URL(publicUrl).origin : `http://${req.headers.host}`,
           body: req.method === 'GET' ? {} : await readBody(req) });
         const headers = { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' };
         if ('session' in out) headers['Set-Cookie'] = sessionCookie(out.session);
@@ -82,7 +88,7 @@ export function createApp({ dbFile, publicUrl, perAddress, proxied = false } = {
       // Only these paths reach the disk. The database and server code are never served.
       if (path === '/') return file(res, 'index.html');
       if (/^\/(assets|app)\/[\w-]+\.(svg|jpg|css|js)$/.test(path)) return file(res, path.slice(1));
-      if (/^\/(signup|login|w|invite)(\/[\w-]+)*\/?$/.test(path)) return file(res, 'app/index.html', { 'Content-Security-Policy': APP_CSP });
+      if (/^\/(signup|login|forgot|reset|account|w|invite)(\/[\w-]+)*\/?$/.test(path)) return file(res, 'app/index.html', { 'Content-Security-Policy': APP_CSP });
       res.writeHead(404, { 'Content-Type': 'text/plain' }); res.end('Not found');
     } catch (e) {
       const known = e instanceof HttpError;
@@ -99,12 +105,15 @@ export function createApp({ dbFile, publicUrl, perAddress, proxied = false } = {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const port = Number(process.env.PORT) || 4321, url = `http://localhost:${port}/`;
+  let set, mail;
+  try { set = settings(); mail = mailFromEnv(); } catch (e) { console.log(e.message); process.exit(1); }
+  const { port, host, dbFile, publicUrl, proxied } = set, url = publicUrl ?? `http://localhost:${port}/`;
   const show = () => { if (process.argv.includes('--open') && process.platform === 'win32') exec(`start "" ${url}`); };
-  const server = createApp({ dbFile: process.env.DB_FILE || join(ROOT, 'data', 'devcollab.db'), publicUrl: process.env.PUBLIC_URL });
+  const server = createApp({ dbFile, publicUrl, proxied, mail });
+  for (const s of ['SIGINT', 'SIGTERM']) process.once(s, () => server.stop().then(() => process.exit(0)));
   server.on('error', e => {
     if (e.code !== 'EADDRINUSE') throw e;
     console.log(`Something is already running at ${url}`); show(); setTimeout(() => process.exit(1), 500);
   });
-  server.listen(port, process.env.HOST || '127.0.0.1', () => { console.log(`DevCollab is running at ${url}\nKeep this window open while you use it. Press Ctrl+C to stop.`); show(); });
+  server.listen(port, host, () => { console.log(`DevCollab is running at ${url}\nKeep this window open while you use it. Press Ctrl+C to stop.`); show(); });
 }

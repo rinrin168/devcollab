@@ -161,6 +161,7 @@ Same palette, type and copy rules as the landing page, with less drama: no grain
 - **Board:** columns sit straight on the background with no boxes. Cards are the surface colour, 2px corners, no shadow. On phones the columns scroll sideways and the next one always shows its edge.
 - **Task panel:** slides in from the right over 320ms, and does not move with reduced motion. Status is also a menu, so nobody has to drag.
 - **Ticket numbers** are the only place the mono face appears, apart from initials and short codes.
+- **Account screens** (log in, reset, your account) are one narrow column. Changing a password or deleting an account uses an outlined button, and asks for the current password.
 - **Messages** appear at the bottom in ink for five seconds and are read out by screen readers.
 
 ## Anti-patterns

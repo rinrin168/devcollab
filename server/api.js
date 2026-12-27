@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { can, canComment, ROLES } from './permissions.js';
-import { newToken, hashToken, hashPassword, checkPassword, limiter } from './auth.js';
+import { newToken, hashToken, hashPassword, checkPassword, createReset, limiter } from './auth.js';
 
 export class HttpError extends Error { constructor(status, message) { super(message); this.status = status; } }
 const fail = (status, message) => { throw new HttpError(status, message); };
@@ -32,8 +32,10 @@ function date(v) {
   return ok ? v : fail(400, 'That date is not valid.');
 }
 
-export function createApi(db, { notify = () => {}, perAddress = 60 } = {}) {
+export function createApi(db, { notify = () => {}, perAddress = 60, mail = null } = {}) {
   const byAccount = limiter(10, 15 * 60000), byAddress = limiter(perAddress, 15 * 60000);
+  // Email goes to people who did not ask for it, so both sides are limited: who sends, and who receives
+  const mailFrom = limiter(30, 3600000), mailTo = limiter(3, 3600000);
   const now = () => Date.now();
 
   // ---------- who is asking, and what can they reach ----------
@@ -125,6 +127,65 @@ export function createApi(db, { notify = () => {}, perAddress = 60 } = {}) {
     return { session: startSession(user), json: { user: publicUser(user) } };
   }, true);
   on('POST', '/logout', ({ sessionHash }) => { db.run('DELETE FROM sessions WHERE token_hash = ?', sessionHash); return { session: null, json: {} }; });
+  on('POST', '/forgot', ({ body, ip, origin }) => {
+    if (!mail) fail(503, 'This copy of DevCollab does not send email yet. Ask the person who runs it for a reset link.');
+    if (byAddress.blocked(ip)) fail(429, 'Too many attempts. Try again in 15 minutes.');
+    byAddress.hit(ip);
+    const to = email(body.email), user = db.get('SELECT * FROM users WHERE email = ?', to);
+    // The answer is the same either way, and does not wait for the email, so it never says who has an account
+    if (user && !mailTo.blocked(`reset|${to}`)) {
+      mailTo.hit(`reset|${to}`);
+      mail.send({ to, subject: 'Choose a new DevCollab password', text: `Someone asked to reset the DevCollab password for ${to}.\n\nChoose a new one here:\n${origin}/reset/${createReset(db, user.id)}\n\nThe link works once, for 1 hour.\nIf this was not you, ignore this email. Your password stays the same.\n` })
+        .catch(e => console.error(`A reset email was not sent. ${e.message}`));
+    }
+    return { json: {} };
+  }, true);
+  const reset = token => db.get('SELECT u.id, u.email FROM resets r JOIN users u ON u.id = r.user_id WHERE r.token_hash = ? AND r.expires_at > ?', hashToken(token), now())
+    ?? fail(404, 'This reset link has been used or has expired. Ask for a new one.');
+  on('GET', '/resets/:token', ({ params }) => ({ json: { email: reset(params.token).email } }), true);
+  on('POST', '/resets/:token', async ({ params, body, ip }) => {
+    reset(params.token);
+    const hash = await hashPassword(password(body.password));
+    const user = db.tx(() => {
+      const u = reset(params.token);   // checked again, in case the link was used while the password was being prepared
+      db.run('UPDATE users SET password = ? WHERE id = ?', hash, u.id);
+      db.run('DELETE FROM resets WHERE user_id = ?', u.id); db.run('DELETE FROM sessions WHERE user_id = ?', u.id);
+      return u;
+    });
+    byAccount.clear(`${user.email}|${ip}`);
+    return { session: startSession(user), json: {} };
+  }, true);
+
+  /** Asks for the password again before anything that could lock the person out. */
+  async function confirm(user, given) {
+    const key = `confirm|${user.id}`;
+    if (byAccount.blocked(key)) fail(429, 'Too many attempts. Try again in 15 minutes.');
+    if (!await checkPassword(String(given ?? '').slice(0, 200), user.password)) { byAccount.hit(key); fail(403, 'That is not your current password.'); }
+    byAccount.clear(key);
+  }
+  on('PATCH', '/me', ({ user, body }) => { db.run('UPDATE users SET name = ? WHERE id = ?', text(body.name, 'Name', 80), user.id); return { json: {} }; });
+  on('POST', '/me/password', async ({ user, sessionHash, body }) => {
+    const next = password(body.next); await confirm(user, body.current);
+    const hash = await hashPassword(next);
+    db.tx(() => {
+      db.run('UPDATE users SET password = ? WHERE id = ?', hash, user.id);
+      db.run('DELETE FROM sessions WHERE user_id = ? AND token_hash <> ?', user.id, sessionHash); db.run('DELETE FROM resets WHERE user_id = ?', user.id);
+    });
+    return { json: {} };
+  });
+  on('DELETE', '/me', async ({ user, body }) => {
+    await confirm(user, body.password);
+    const changed = db.tx(() => {
+      const teams = memberships(user), owned = teams.filter(w => w.role === 'owner');
+      if (owned.length) fail(409, `You own ${owned.map(w => w.name).join(', ')}. Delete ${owned.length > 1 ? 'those workspaces' : 'that workspace'} first.`);
+      const projects = teams.flatMap(w => projectsOf(w.id));
+      unassign(user, user.id, projects);
+      for (const w of teams) revokeInvitesBy(w.id, user.id);
+      db.run('DELETE FROM users WHERE id = ?', user.id);
+      return projects.map(p => p.id);
+    });
+    return { session: null, json: {}, changed };
+  });
   on('GET', '/me', ({ user }) => ({ json: { user: publicUser(user), workspaces: memberships(user) } }));
 
   // ---------- workspaces ----------
@@ -201,21 +262,31 @@ export function createApi(db, { notify = () => {}, perAddress = 60 } = {}) {
   });
 
   // ---------- invites ----------
-  on('POST', '/workspaces/:wid/invites', ({ user, params, body }) => {
-    const { w, role } = workspace(user, params.wid, 'members.manage'), mail = email(body.email);
+  on('POST', '/workspaces/:wid/invites', async ({ user, params, body, origin }) => {
+    const { w, role } = workspace(user, params.wid, 'members.manage'), to = email(body.email);
     if (!['admin', 'lead', 'member', 'guest'].includes(body.role)) fail(400, 'Choose admin, lead, member or guest.');
     if (body.role === 'admin' && role !== 'owner') fail(403, 'Only the owner can add or remove admins.');
-    if (db.get('SELECT 1 FROM members m JOIN users u ON u.id = m.user_id WHERE m.workspace_id = ? AND u.email = ?', w.id, mail)) fail(409, 'That person is already in this workspace.');
+    if (db.get('SELECT 1 FROM members m JOIN users u ON u.id = m.user_id WHERE m.workspace_id = ? AND u.email = ?', w.id, to)) fail(409, 'That person is already in this workspace.');
     const own = new Set(projectsOf(w.id).map(p => p.id)), ids = Array.isArray(body.projectIds) ? [...new Set(body.projectIds)] : [];
     if (!ids.every(id => own.has(id))) fail(400, 'One of those projects is not in this workspace.');
     if (body.role === 'guest' && !ids.length) fail(400, 'Choose at least one project to share with a guest.');
     const token = newToken();
     db.tx(() => {
-      db.run('UPDATE invites SET revoked_at = ? WHERE workspace_id = ? AND email = ? AND accepted_at IS NULL AND revoked_at IS NULL', now(), w.id, mail);
+      db.run('UPDATE invites SET revoked_at = ? WHERE workspace_id = ? AND email = ? AND accepted_at IS NULL AND revoked_at IS NULL', now(), w.id, to);
       db.run('INSERT INTO invites (id, workspace_id, email, role, project_ids, can_comment, token_hash, invited_by, created_at, expires_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
-        randomUUID(), w.id, mail, body.role, JSON.stringify(['member', 'guest'].includes(body.role) ? ids : []), body.canComment ? 1 : 0, hashToken(token), user.id, now(), now() + INVITE);
+        randomUUID(), w.id, to, body.role, JSON.stringify(['member', 'guest'].includes(body.role) ? ids : []), body.canComment ? 1 : 0, hashToken(token), user.id, now(), now() + INVITE);
     });
-    return { status: 201, json: { path: `/invite/${token}` } };
+    const path = `/invite/${token}`; let emailed = null;   // null: this copy does not send email
+    if (mail) {
+      emailed = !mailFrom.blocked(user.id) && !mailTo.blocked(`invite|${to}`);
+      if (emailed) {
+        mailFrom.hit(user.id); mailTo.hit(`invite|${to}`);
+        const as = { admin: 'an admin', lead: 'a project lead', member: 'a member', guest: 'a guest' }[body.role];
+        await mail.send({ to, subject: `${user.name} invited you to ${w.name} on DevCollab`, text: `${user.name} invited you to join ${w.name} on DevCollab as ${as}.\n\nJoin here:\n${origin}${path}\n\nThe link works once, for this address only, for 7 days.\nIf you were not expecting this, ignore this email.\n` })
+          .catch(e => { emailed = false; console.error(`An invite email was not sent. ${e.message}`); });
+      }
+    }
+    return { status: 201, json: { path, emailed } };
   });
   on('DELETE', '/workspaces/:wid/invites/:iid', ({ user, params }) => {
     const { w } = workspace(user, params.wid, 'members.manage');
@@ -399,13 +470,13 @@ export function createApi(db, { notify = () => {}, perAddress = 60 } = {}) {
       const row = token && db.get('SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?', hash, now());
       return row ? { user: row, sessionHash: hash } : {};
     },
-    async handle({ method, path, query, body, token, ip }) {
+    async handle({ method, path, query, body, token, ip, origin }) {
       const matches = routes.map(r => [r, r.re.exec(path)]).filter(([, m]) => m);
       if (!matches.length) fail(404, 'Not found.');
       const [route, m] = matches.find(([r]) => r.method === method) ?? fail(405, 'Not allowed.');
       const who = this.userFor(token);
       if (!route.open && !who.user) fail(401, 'Log in to continue.');
-      const out = await route.handler({ ...who, params: m.groups ?? {}, query, body: body && typeof body === 'object' && !Array.isArray(body) ? body : {}, ip });
+      const out = await route.handler({ ...who, params: m.groups ?? {}, query, body: body && typeof body === 'object' && !Array.isArray(body) ? body : {}, ip, origin });
       for (const pid of new Set(out.changed ?? [])) notify(pid);
       return out;
     }

@@ -21,12 +21,13 @@ export function go(path, { replace = false } = {}) { history[replace ? 'replaceS
 addEventListener('popstate', () => show());
 document.addEventListener('click', e => {
   const a = e.target.closest('a[href]');
-  if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || a.target || a.origin !== location.origin || !/^\/(signup|login|w|invite)\b/.test(a.pathname)) return;
+  if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || a.target || a.origin !== location.origin || !/^\/(signup|login|forgot|reset|account|w|invite)\b/.test(a.pathname)) return;
   e.preventDefault(); go(a.pathname + a.search);
 });
 
 const routes = [
   [/^\/signup\/?$/, () => authView('signup'), true], [/^\/login\/?$/, () => authView('login'), true],
+  [/^\/forgot\/?$/, forgotView, true], [/^\/reset\/([\w-]+)$/, resetView, true], [/^\/account\/?$/, accountView],
   [/^\/invite\/([\w-]+)$/, inviteView, true], [/^\/w\/?$/, homeView],
   [/^\/w\/([\w-]+)$/, projectsView], [/^\/w\/([\w-]+)\/people$/, peopleView], [/^\/w\/([\w-]+)\/settings$/, settingsView],
   [/^\/w\/([\w-]+)\/p\/([\w-]+)$/, (w, p) => inProject(w, p, 'Board', boardView)],
@@ -72,13 +73,13 @@ function frame({ ws, tab, project }, ...content) {
       h('a', { class: 'brand', href: me ? '/w' : '/' }, 'DevCollab'),
       ws && h('a', { class: 'ws', href: `/w/${ws.id}` }, ws.name),
       ws && !project && h('nav', { 'aria-label': 'Workspace' }, link(`/w/${ws.id}`, 'Projects'), ws.can.people && link(`/w/${ws.id}/people`, 'People'), link(`/w/${ws.id}/settings`, 'Settings')),
-      me && h('div', { class: 'me' }, h('span', {}, me.user.name), h('button', { class: 'link', onclick: logout }, 'Log out'))),
+      me && h('div', { class: 'me' }, h('a', { href: '/account', 'aria-label': `${me.user.name}, your account`, 'aria-current': tab === 'Account' ? 'page' : null }, me.user.name), h('button', { class: 'link', onclick: logout }, 'Log out'))),
     h('main', { id: 'main', tabindex: '-1' }, content));
 }
 async function logout() { try { await api('POST', '/logout'); } catch (e) { if (e.status !== 401) return say(e.message); } me = null; go('/login'); }
 
 // ---------- accounts ----------
-function nextPath() { const n = new URLSearchParams(location.search).get('next') ?? ''; return /^\/(w|invite)(\/|$|\?)/.test(n) ? n : '/w'; }
+function nextPath() { const n = new URLSearchParams(location.search).get('next') ?? ''; return /^\/(w|invite|account)(\/|$|\?)/.test(n) ? n : '/w'; }
 function authView(kind, { mail = '', after = nextPath() } = {}) {
   if (me) { go(after, { replace: true }); return null; }
   const isNew = kind === 'signup', search = after === '/w' ? '' : `?next=${encodeURIComponent(after)}`;
@@ -88,10 +89,47 @@ function authView(kind, { mail = '', after = nextPath() } = {}) {
   } },
     isNew && field('Your name', input('name', { autocomplete: 'name', maxlength: 80, autofocus: true })),
     field('Email', input('email', { type: 'email', autocomplete: 'email', value: mail, readonly: !!mail, autofocus: !isNew && !mail })),
-    field('Password', input('password', { type: 'password', autocomplete: isNew ? 'new-password' : 'current-password', autofocus: !isNew && !!mail }), isNew && 'At least 10 characters.'));
+    field('Password', input('password', { type: 'password', autocomplete: isNew ? 'new-password' : 'current-password', autofocus: !isNew && !!mail }), isNew && 'At least 10 characters.'),
+    !isNew && h('p', {}, h('a', { href: '/forgot' }, 'Forgot your password?')));
   return { title: isNew ? 'Create account' : 'Log in', el: frame({}, h('div', { class: 'page narrow' },
     h1(isNew ? 'Start a workspace' : 'Log in'), isNew && h('p', {}, 'First, an account. You name the workspace next.'), el,
     h('p', { class: 'aside' }, isNew ? 'Already have an account? ' : 'New here? ', h('a', { href: (isNew ? '/login' : '/signup') + search }, isNew ? 'Log in' : 'Create an account')))) };
+}
+function forgotView() {
+  const page = h('div', { class: 'page narrow' }, h1('Reset your password'), h('p', {}, 'Enter the email you signed up with. We will send a link for choosing a new password.'),
+    form({ action: 'Send reset link', onsave: async f => {
+      const mail = f.email.value.trim(); await api('POST', '/forgot', { email: mail });
+      const title = h1('Check your email');
+      page.replaceChildren(title, h('p', {}, `If ${mail} has an account, a reset link is on its way. It works once, for 1 hour.`), h('p', { class: 'aside' }, 'Nothing after a few minutes? Look in your spam folder, or ', h('a', { href: '/forgot', onclick: e => { e.preventDefault(); reload(); } }, 'try again'), '.'));
+      title.focus();
+    } }, field('Email', input('email', { type: 'email', autocomplete: 'email', autofocus: true, value: me?.user.email }))),
+    h('p', { class: 'aside' }, me ? h('a', { href: '/account' }, 'Back to your account') : h('a', { href: '/login' }, 'Back to log in')));
+  return { title: 'Reset your password', el: frame({}, page) };
+}
+async function resetView(token) {
+  let email;
+  try { ({ email } = await api('GET', `/resets/${token}`)); } catch (e) {
+    if (e.status !== 404) throw e;
+    return { title: 'Link expired', el: frame({}, h('div', { class: 'page narrow' }, h1('This link no longer works'), h('p', {}, 'Reset links work once, for 1 hour.'), h('p', { class: 'aside' }, h('a', { href: '/forgot' }, 'Get a new link')))) };
+  }
+  return { title: 'Choose a new password', el: frame({}, h('div', { class: 'page narrow' }, h1('Choose a new password'), h('p', {}, 'This logs you out everywhere else.'),
+    form({ action: 'Save new password', onsave: async f => { await api('POST', `/resets/${token}`, { password: f.password.value }); await refreshMe(); await go('/w', { replace: true }); say('Password changed. You are logged in.'); } },
+      field('Email', input('email', { type: 'email', autocomplete: 'username', value: email, readonly: true })),
+      field('New password', input('password', { type: 'password', autocomplete: 'new-password', autofocus: true }), 'At least 10 characters.')))) };
+}
+async function accountView() {
+  await refreshMe();
+  const owned = me.workspaces.filter(w => w.role === 'owner'), secret = (name, auto) => input(name, { type: 'password', autocomplete: auto });
+  return { title: 'Your account', el: frame({ tab: 'Account' }, h('div', { class: 'page narrow' }, h1('Your account'), h('p', {}, `You log in with ${me.user.email}.`),
+    form({ action: 'Save name', onsave: async f => { await api('PATCH', '/me', { name: f.elements.name.value }); await reload(); say('Name saved.'); } },
+      field('Your name', input('name', { value: me.user.name, maxlength: 80, autocomplete: 'name' }), 'Everyone in your workspaces sees this.')),
+    h('section', {}, h('h2', {}, 'Change your password'), form({ action: 'Change password', quiet: true, onsave: async f => {
+      await api('POST', '/me/password', { current: f.current.value, next: f.next.value }); f.reset(); say('Password changed. Other devices were logged out.');
+    } }, field('Current password', secret('current', 'current-password')), field('New password', secret('next', 'new-password'), 'At least 10 characters.'), h('p', {}, h('a', { href: '/forgot' }, 'Forgot your password?')))),
+    h('section', {}, h('h2', {}, 'Delete your account'), owned.length
+      ? [h('p', {}, 'You own the workspaces below. Delete them first, in their settings.'), h('ul', { class: 'list' }, owned.map(w => h('li', {}, h('a', { href: `/w/${w.id}/settings` }, w.name))))]
+      : [h('p', {}, 'You leave every workspace, and your tasks become unassigned. Your comments stay, without your name. History still says which tasks you were given. This cannot be undone.'),
+        form({ action: 'Delete account', quiet: true, onsave: async f => { await api('DELETE', '/me', { password: f.password.value }); me = null; await go('/login'); say('Your account was deleted.'); } }, field('Your password', secret('password', 'current-password')))]))) };
 }
 async function inviteView(token) {
   const i = await api('GET', `/invites/${token}`), path = `/invite/${token}`;
@@ -163,9 +201,9 @@ async function peopleView(wid) {
     const sync = () => { about.textContent = ROLE[role.value][1]; projects.hidden = !['member', 'guest'].includes(role.value); comment.hidden = role.value !== 'guest'; };
     sync();
     inviteForm = h('section', {}, h('h2', {}, 'Invite someone'), form({ action: 'Create invite link', onsave: async f => {
-      const mail = f.email.value, { path } = await api('POST', `/workspaces/${wid}/invites`, { email: mail, role: role.value, canComment: f.canComment.checked, projectIds: [...f.querySelectorAll('[name=project]:checked')].map(x => x.value) });
+      const mail = f.email.value.trim(), { path, emailed } = await api('POST', `/workspaces/${wid}/invites`, { email: mail, role: role.value, canComment: f.canComment.checked, projectIds: [...f.querySelectorAll('[name=project]:checked')].map(x => x.value) });
       const link = input('link', { value: location.origin + path, readonly: true, onfocus: e => e.target.select() });
-      result.replaceChildren(h('div', { class: 'made' }, field(`Invite link for ${mail}`, link, 'Send it to them yourself, since DevCollab does not send email yet. It works once, for that address only, for 7 days. You will not see it again.' + (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? ' DevCollab is running only on this computer, so for now the link opens only here.' : '')),
+      result.replaceChildren(h('div', { class: 'made' }, field(`Invite link for ${mail}`, link, `${emailed ? 'We emailed it to them. You can also send it yourself.' : emailed === false ? 'The email could not be sent, so send them this link yourself.' : 'Send it to them yourself, since this copy of DevCollab does not send email yet.'} It works once, for that address only, for 7 days. You will not see it again.` + (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) ? ' DevCollab is running only on this computer, so for now the link opens only here.' : '')),
         h('button', { type: 'button', class: 'btn plain', onclick: async () => { try { await navigator.clipboard.writeText(link.value); say('Link copied.'); } catch { link.focus(); say('Press Ctrl+C to copy the link.'); } } }, 'Copy link')));
       f.reset(); role.value = 'member'; sync(); drawInvites((await api('GET', `/workspaces/${wid}/people`)).invites);
     } }, field('Email', input('email', { type: 'email', autocomplete: 'off' })), field('Role', role), about, projects, comment), result);

@@ -2,11 +2,11 @@
 // ngrok gives the account's own https address, and the server then accepts only that address.
 import { spawn, exec } from 'node:child_process';
 import { createServer } from 'node:net';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { dirname, join } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { createApp } from './server.js';
+import { mailFromEnv } from './mail.js';
+import { settings } from './settings.js';
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 /** Says what went wrong without repeating ngrok's own text, which can include the account key. */
@@ -45,14 +45,14 @@ function startNgrok(command, args, port) {
   return { child, address };
 }
 
-export async function share({ port = 4321, dbFile, command = 'ngrok', args = [], get = fetch, tries = 15 }) {
+export async function share({ port = 4321, dbFile, mail, command = 'ngrok', args = [], get = fetch, tries = 15 }) {
   if (!await portFree(port)) throw new Error('DevCollab is already running. Close its other window first, then open this file again.');
   const { child, address } = startNgrok(command, args, port);
   let app;
   const stop = async () => { child.kill(); if (app?.listening) await app.stop(); };
   try {
     const url = await address;
-    app = createApp({ dbFile, publicUrl: url, proxied: true });
+    app = createApp({ dbFile, publicUrl: url, proxied: 1, mail });
     await new Promise((ok, no) => app.once('error', no).listen(port, '127.0.0.1', ok));
     // Ask for a page through the public address, to be sure visitors will reach this app
     for (let i = 0; ; i++) {
@@ -69,7 +69,7 @@ export async function share({ port = 4321, dbFile, command = 'ngrok', args = [],
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   console.log('Starting DevCollab and asking ngrok for your address...');
   try {
-    const { url, child, stop } = await share({ port: Number(process.env.PORT) || 4321, dbFile: process.env.DB_FILE || join(ROOT, 'data', 'devcollab.db') });
+    const { port, dbFile } = settings(), { url, child, stop } = await share({ port, dbFile, mail: mailFromEnv() });
     console.log(`\nDevCollab is shared at ${url}\n`);
     console.log('Use that address yourself too, so the invite links you copy work for everyone.');
     console.log('Anyone who has it can create an account, but nobody sees your workspace without an invite.');
